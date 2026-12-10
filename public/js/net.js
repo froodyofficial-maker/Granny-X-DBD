@@ -218,6 +218,41 @@ export function watchBoard(onList) {
   return () => { stopped = true; for (const m of socks) m.close(); };
 }
 
+// 1.8.0: tournament boards (cup.js): the same retained-message board on its own topic per tournament,
+// grannydbd/v1/cup/<tournament id>/<friend id>
+const CUP_TOPIC = id => 'grannydbd/v1/cup/' + id + '/';
+export function publishCup(cup, id, entry) {
+  const txt = entry ? JSON.stringify({ ...entry, t: Date.now() }) : '';
+  for (const url of MQTT_BROKERS) {
+    const m = new Mqtt(url);
+    m.connect(6000).then(() => { m.publish(CUP_TOPIC(cup) + id, txt, false, true); setTimeout(() => m.close(), 1500); }).catch(() => {});
+  }
+}
+export function watchCup(cup, onList) {
+  const T = CUP_TOPIC(cup), found = new Map(), socks = []; let stopped = false, t = 0;
+  const push = () => { if (!stopped) onList([...found.values()]); };
+  const soon = () => { if (!t) t = setTimeout(() => { t = 0; push(); }, 250); };
+  for (const url of MQTT_BROKERS) {
+    const m = new Mqtt(url);
+    m.connect(6000).then(() => {
+      if (stopped) { m.close(); return; }
+      socks.push(m);
+      m.on('message', (topic, text) => {
+        if (!topic.startsWith(T)) return;
+        const id = topic.slice(T.length).slice(0, 12);
+        let E = null; try { E = text ? JSON.parse(text) : null; } catch {}
+        if (!E || typeof E !== 'object') { found.delete(id); soon(); return; }
+        const old = found.get(id);
+        if (old && (old.ms < (+E.ms || 1e12) || (old.ms === +E.ms && old.t >= (+E.t || 0)))) return; // (the best time from any relay wins)
+        found.set(id, { id, ...E, t: +E.t || 0 }); soon();
+      });
+      m.subscribe(T + '+');
+    }).catch(() => {});
+  }
+  setTimeout(push, 3000);
+  return () => { stopped = true; for (const m of socks) m.close(); };
+}
+
 // ---------------- HOST ----------------
 export async function hostRoom(mode) {
   const H = new Emitter();

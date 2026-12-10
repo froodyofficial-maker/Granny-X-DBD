@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { HALF } from './config.js';
 import { tex } from './textures.js';
 import { mat, mergeGeos } from './models.js';
+import { buildXmas, updateXmas } from './xmasworld.js';
 
 export const LOOK = {
   woods: { fog: 0x1b2126, density: 1, hemi: [0x5e6878, 0x30261a, 1.75], amb: 0x2e3440, moon: [0xcad6f2, 2.7], sky: [0x04060b, 0x0e1520], moonDisc: 0xf2f4ff, halo: 0x9fb0d8,
@@ -24,6 +25,9 @@ export const LOOK = {
   // Midnight City (City Mode): orange sodium haze over wet asphalt
   city: { fog: 0x1c1b22, density: 0.7, hemi: [0x8a8494, 0x3a3028, 2.3], amb: 0x3a3844, moon: [0xc8cce6, 2.2], sky: [0x05060c, 0x1a1420], moonDisc: 0xeef0ff, halo: 0x9a90b0,
     ground: [0x2a2a2c, 0x323234, 0x3a3836, 0x262628, 0x2e2e30, 0x202022], groundTex: 'ground2', ruins: false, trees: 'dead', bushes: 0, bush: 0x222a1a, grass: 0, grassTint: 0x7e8a5e, lamp: 0xffb060, groundFog: 0x6a6070, groundFogK: 0.9 },
+  // Mistletoe Lane (1.8.0): a snowed-in street at night, warm windows, cold blue snow
+  xmas: { fog: 0x1e2636, density: 0.85, hemi: [0x8aa0c4, 0x2a3040, 1.4], amb: 0x2c3446, moon: [0xc8d8f4, 2.3], sky: [0x02040a, 0x0c1628], moonDisc: 0xf4f8ff, halo: 0xa8c0e8,
+    ground: [0xc8d2e0, 0xdde4f0, 0x8e9098, 0x9aa2b0, 0xc0c8d4, 0x9aa4b4], groundTex: 'snow', ruins: false, snowcaps: true, trees: 'snowpine', bushes: 0.3, bush: 0xaab6c4, grass: 0, grassTint: 0x8a8a70, lamp: 0xffb868, groundFog: 0xb8c8e0, groundFogK: 1.2, particles: 'snow', winter: true },
   snow: { fog: 0x222c3a, density: 0.95, hemi: [0x8aa0c4, 0x2a3240, 1.45], amb: 0x2e3648, moon: [0xc8d8f4, 2.3], sky: [0x03060e, 0x0e1a30], moonDisc: 0xf4f8ff, halo: 0xa8c0e8,
     ground: [0xc8d2e0, 0xdde4f0, 0x9aa2ae, 0xb0bac8, 0xc0c8d4, 0x9aa4b4], groundTex: 'snow', ruins: false, snowcaps: true, trees: 'snowpine', bushes: 0.4, bush: 0xb8c4d0, grass: 0, grassTint: 0x8a8a70, lamp: 0xffc070, groundFog: 0xc8d8f0, groundFogK: 1.6, particles: 'snow' },
 };
@@ -99,6 +103,7 @@ export function buildThemeExtras(W, M, quality, R) {
   const box = (key, x, y, z, w, h, d, ry = 0) => add(key, new THREE.BoxGeometry(w, h, d), M4(x, y, z, 0, ry, 0));
   const cyl = (key, x, y, z, r1, r2, h, n = 12, rx = 0, rz = 0) => add(key, new THREE.CylinderGeometry(r1, r2, h, n), M4(x, y, z, rx, 0, rz));
   W.fx = { bulbs: [], snow: null, flies: null };
+  if (M.map === 'xmas') buildXmas(W, M, quality, R); // Mistletoe Lane (1.8.0)
 
   // ---------- marsh: black water, reeds, decks ----------
   if (M.pools.length) {
@@ -233,6 +238,7 @@ export function buildThemeExtras(W, M, quality, R) {
 export function updateThemeFx(W, t, dt, follow) {
   const F = W.fx; if (!F) return;
   const dk = W.darkK || 0;
+  if (F.xmas) updateXmas(F.xmas, t, dk);
   if (F.bulbSets) F.bulbSets.forEach((s, i) => { const on = (Math.sin(t * 2.2 + i * 1.3) > -0.6 ? 1 : 0.35) * (1 - dk * 0.92); s.m.color.copy(s.base).multiplyScalar(on); });
   const wrap = (P, fn) => {
     if (!P || !follow) return;

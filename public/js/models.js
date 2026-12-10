@@ -373,6 +373,53 @@ export function makeSurvivor(def, sk = {}) {
   return R;
 }
 
+// 1.8.0 (Mistletoe Lane): the dead. A body built like a survivor's (no backpack), posed once and handed back as static parts
+// in world space ({ geo, material, joint, matrix }): xmasworld.js bakes them into the map's merged meshes (no bones, no
+// animation, no draw calls of their own). def: { skin, hair, top, pants, hairStyle, female, bulk, sweater: [band colours],
+// santa, coat, scarf, beanie }; pose(j) turns the joints; place: { x, y, z, yaw, rx, rz }
+const ckm = (m, k = 'cloth') => { m.userData.ck = k; return m; };
+export function corpseParts(def, pose, place = {}) {
+  const seg0 = DETAIL.seg; DETAIL.seg = Math.min(seg0, 0.75); // (a lot of them: fewer polygons each)
+  try {
+    const R = new Rig();
+    const skin = mat(def.skin, { map: 'skin', rough: 0.62 }), top = mat(def.top, { map: 'cloth', rough: 0.95 }), pants = mat(def.pants, { map: 'cloth', rough: 0.95 });
+    const hair = mat(def.hair, { rough: 0.75 }), shoes = mat(0x2a221c, { map: 'leather', rough: 0.7 });
+    skin.userData.ck = 'skin'; top.userData.ck = pants.userData.ck = 'cloth'; shoes.userData.ck = 'leather'; hair.userData.ck = 'satin';
+    buildBody(R, { skin, top, sleeve: top, forearm: def.short ? skin : top, pants, shoes, hair, female: !!def.female, bulk: def.bulk || 1 });
+    const hs = def.hairStyle;
+    if (!def.santa && !def.beanie && hs !== 'bald') R.mesh('head', G.sph(0.104, 18, 12), hair, 0, 0.142, -0.012, 0, 0, 0, 0.92, 0.74, 1.05);
+    if (hs === 'long' && !def.santa) R.mesh('head', lathe(0.3, [[0, 0.088], [0.3, 0.095], [0.75, 0.085], [1, 0.05]], 'down', 12), hair, 0, 0.16, -0.035, -0.12, 0, 0, 1.05, 1, 0.75);
+    if (hs === 'bun') R.mesh('head', G.sph(0.048, 12, 10), hair, 0, 0.2, -0.085);
+    if (hs === 'bald') R.mesh('head', G.sph(0.103, 14, 10), skin, 0, 0.13, -0.01, 0, 0, 0, 0.92, 0.72, 1.04);
+    // a Christmas jumper: bands of colour round the chest and the cuffs
+    if (def.sweater) def.sweater.forEach((c, i) => {
+      const m = mat(c, { map: 'cloth', rough: 1 }); m.userData.ck = 'cloth';
+      R.mesh('spine', G.cyl(0.168, 0.172, 0.045, 18), m, 0, 0.3 + i * 0.07, 0.005, 0, 0, 0, 1.06, 1, 0.67);
+      for (const s of ['L', 'R']) R.mesh('el' + s, G.cyl(0.034, 0.032, 0.03, 10), m, 0, -0.22 + i * 0.035, 0);
+    });
+    // Santa: white fur trim, black belt with a gold buckle, beard, hat
+    if (def.santa) {
+      const fur = mat(0xf2eee6, { map: 'cloth', rough: 1 }), belt = mat(0x141210, { map: 'leather', rough: 0.5 }); fur.userData.ck = 'cloth'; belt.userData.ck = 'leather'; const gold = mat(0xd8b040, { metal: 0.8, rough: 0.3 }), red = top;
+      R.mesh('hips', G.cyl(0.17, 0.17, 0.07, 18), belt, 0, 0.09, 0, 0, 0, 0, 1.05, 1, 0.76); R.mesh('hips', G.box(0.07, 0.06, 0.02), gold, 0, 0.09, 0.13);
+      R.mesh('hips', G.cyl(0.18, 0.19, 0.06, 18), fur, 0, -0.02, 0, 0, 0, 0, 1.08, 1, 0.78);
+      R.mesh('spine', G.box(0.06, 0.4, 0.03), fur, 0, 0.28, 0.115);
+      for (const s of ['L', 'R']) { R.mesh('el' + s, G.cyl(0.045, 0.045, 0.06, 10), fur, 0, -0.24, 0); R.mesh('kn' + s, G.cyl(0.06, 0.06, 0.07, 10), fur, 0, -0.34, 0); }
+      R.mesh('head', G.sph(0.085, 14, 10), fur, 0, 0.0, 0.055, 0, 0, 0, 1.05, 1.25, 0.8); // beard
+      R.mesh('head', G.sph(0.03, 8, 6), fur, 0, 0.06, 0.1, 0, 0, 0, 1.8, 0.6, 0.8); // moustache
+      R.mesh('head', G.cyl(0.112, 0.112, 0.05, 16), fur, 0, 0.17, -0.01, -0.1, 0, 0, 1, 1, 1.08);
+      R.mesh('head', G.cone(0.1, 0.32, 12), red, 0.05, 0.31, -0.06, -0.5, 0, -0.5); R.mesh('head', G.sph(0.035, 8, 6), fur, 0.17, 0.36, -0.2);
+      R.mesh('spine', G.sph(0.14, 14, 10), red, 0, 0.12, 0.05, 0, 0, 0, 1.05, 1, 0.95); // the belly
+    }
+    if (def.beanie) R.mesh('head', G.sph(0.112, 16, 10), ckm(mat(def.beanie, { map: 'cloth', rough: 1 })), 0, 0.15, -0.01, 0, 0, 0, 0.95, 0.8, 1.04);
+    if (def.scarf) { const sm = ckm(mat(def.scarf, { map: 'cloth', rough: 1 })); R.mesh('spine', G.tor(0.08, 0.035), sm, 0, 0.54, 0.005, Math.PI / 2, 0, 0, 1.2, 1, 1); R.mesh('spine', G.box(0.06, 0.22, 0.03), sm, 0.05, 0.42, 0.11, 0.1, 0, 0.1); }
+    if (def.coat) R.mesh('hips', lathe(0.5, [[0, 0.16], [0.6, 0.19], [1, 0.21]], 'down', 14), ckm(mat(def.coat, { map: 'cloth', rough: 0.95 })), 0, 0.12, 0, 0, 0, 0, 1.05, 1, 0.8);
+    if (pose) pose(R.j);
+    const o = R.root; o.position.set(place.x || 0, place.y || 0, place.z || 0); o.rotation.set(place.rx || 0, place.yaw || 0, place.rz || 0, 'YXZ');
+    o.updateMatrixWorld(true);
+    return { parts: R.parts.map(p => ({ geo: p.geo, material: p.material, joint: p.parent, local: p.m, matrix: new THREE.Matrix4().multiplyMatrices(R.j[p.parent].matrixWorld, p.m) })), j: R.j, root: o };
+  } finally { DETAIL.seg = seg0; }
+}
+
 export function makeKiller(id, sk = {}) {
   if (id === 'slimer') { const g = makeStaticKiller('slimer', sk); if (g) return g; }
   if (id === 'slimer') {

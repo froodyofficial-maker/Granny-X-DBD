@@ -11,6 +11,7 @@ import { tex } from './textures.js';
 import { photoGround } from './pbr.js';
 import { buildMeatWorld, updateMeatLights } from './meatworld.js';
 import { LOOK, cypressGeos, snowify, buildThemeExtras, updateThemeFx } from './themeworld.js';
+import { XSTYLES } from './xmasworld.js';
 import { setDetail, mat, boxGeo, mergeGeos, treeGeos, pineGeo, pineCards, bushGeo, rockGeo, makeGenerator, makeCage, poseHookLegs, makeBarricade, makeGate, makeSwitch } from './models.js';
 
 export const QUALITY = {
@@ -59,10 +60,21 @@ function lampBeamMat() {
     fragmentShader: 'uniform vec3 col; varying vec3 vN; varying vec3 vV; varying float vH; void main(){ float edge = pow(abs(dot(vN, vV)), 1.8); float f = edge * (1.0 - smoothstep(0.05, 1.0, vH)) * smoothstep(0.0, 0.08, vH); gl_FragColor = vec4(col * f * 0.11, 1.0); }',
   }));
 }
+// 1.8.0: winter (the Christmas theme): every outdoor map under snow: snow ground (trodden grey along the paths), snow on
+// the pines and wall tops, falling snow, colder fog. Only the look changes; the map plays the same. Set before a match is built.
+let WINTER = false;
+export const setWinter = on => { WINTER = !!on; };
+export const winterOn = () => WINTER;
+function winterize(L) {
+  const S = LOOK.snow;
+  return { ...L, fog: 0x1c2330, sky: [0x02040a, 0x0c1424], hemi: [0x8aa0c4, 0x2a3040, L.hemi[2] * 0.95], amb: 0x2a3244, moon: [0xc8d8f4, L.moon[1]],
+    ground: [0xc4cedc, 0xd8e0ec, 0x8e9098, 0x6c6a6a, 0xaab2c0, 0xb6bfcc], groundTex: S.groundTex, snowcaps: true, trees: L.trees === 'pine' ? 'snowpine' : L.trees,
+    bush: 0xaab6c4, grass: Math.min(L.grass, 0.2), grassTint: 0xa8b0a0, groundFog: 0xb8c8e0, groundFogK: Math.max(1.2, L.groundFogK * 0.9), particles: 'snow', winter: true };
+}
 export function buildWorld(M, quality = 'medium') {
   const HF = M.half || HALF;
   if (M.indoor) return buildMeatWorld(M, quality);
-  const LK = LOOK[M.map] || LOOK.woods, FOG_COLOR = LK.fog;
+  const LK0 = LOOK[M.map] || LOOK.woods, LK = WINTER && M.map !== 'city' ? winterize(LK0) : LK0, FOG_COLOR = LK.fog;
   const q = qualityOf(quality);
   setDetail(quality);
   const lite = quality === 'potato' || quality === 'low';
@@ -175,7 +187,7 @@ export function buildWorld(M, quality = 'medium') {
   ground.receiveShadow = true;
   scene.add(ground);
   // realistic look: real scanned forest floor / mud / snow with trails worn into it
-  if (!lite && realistic()) photoGround(ground, LOOK[M.map] ? M.map : 'woods', LK.snowcaps ? 0.5 : 0.62, M.map === 'marsh' ? 0.8 : 0.25);
+  if (!lite && realistic()) photoGround(ground, LK.winter ? 'snow' : LOOK[M.map] ? M.map : 'woods', LK.snowcaps ? 0.5 : 0.62, M.map === 'marsh' ? 0.8 : 0.25);
   W.ground = ground;
   W.paths = paths;
 
@@ -190,6 +202,7 @@ export function buildWorld(M, quality = 'medium') {
     trailer: () => mat(0xd8d0c0, { map: 'metal', photo: 'paint', metal: 0.3, rough: 0.6, tint: 0.3 }), truck: () => mat(0x7a1e14, { map: 'metal', metal: 0.4, rough: 0.55, tint: 0.75 }), logs: () => mat(0xc0a080, { map: 'logs', rough: 0.95, tint: 0 }),
     snowcap: () => mat(0xf0f4ff, { map: 'snow', rough: 0.8, tint: 0 }),
     // City Mode
+    ...XSTYLES, // (Mistletoe Lane's houses)
     concrete: () => mat(0x9a968e, { map: 'stone', rough: 0.92, uvm: 1.4, tint: 0 }), shop: () => mat(0x8a7a68, { map: 'tiles', rough: 0.8, tint: 0.2 }), hedge: () => mat(0x2c4a24, { map: 'foliage', rough: 1, tint: 0.4 }),
   };
   const addBox = (key, b, y0, y1, hx = b.hx, hz = b.hz, tile = 2) => {
@@ -199,7 +212,7 @@ export function buildWorld(M, quality = 'medium') {
   };
   const tileOf = st => st === 'stone' ? 1.15 : st === 'brick' ? 1.6 : 2;
   for (const b of M.boxes) {
-    if (b.kind === 'gen' || b.kind === 'switch' || b.kind === 'logpile' || b.kind === 'mesh' || b.kind === 'bldg' || b.kind === 'hide') continue; // (city buildings and hiding spots: cityworld.js) // ('mesh': drawn by the map's own model)
+    if (b.kind === 'gen' || b.kind === 'switch' || b.kind === 'logpile' || b.kind === 'mesh' || b.kind === 'bldg' || b.kind === 'hide' || b.kind === 'furn' || b.style === 'picket') continue; // ('furn', 'picket': xmasworld.js) // (city buildings and hiding spots: cityworld.js) // ('mesh': drawn by the map's own model)
     if (b.kind === 'log') {
       const along = b.hx > b.hz;
       const geo = new THREE.CylinderGeometry(0.45, 0.5, (along ? b.hx : b.hz) * 2, 10);
@@ -254,7 +267,8 @@ export function buildWorld(M, quality = 'medium') {
   const needleM = lite ? new THREE.MeshLambertMaterial({ vertexColors: true, map: ft.map }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: ft.map, normalMap: ft.normalMap });
   const trees = [...M.trees.map(t => ({ ...t, inner: true }))];
   for (let i = 0; i < (M.forest || M.city ? 0 : q.outer); i++) { // (the forest draws its own; the city has a skyline)
-    const side = R.int(0, 3), along = R.range(-HF - 30, HF + 30), out = HF + 2.5 + Math.pow(R(), 0.7) * 32;
+    if (M.map === 'xmas' && i > q.outer * 0.35) break; // (Mistletoe Lane: houses beyond the fence, a few pines far back)
+    const side = R.int(0, 3), along = R.range(-HF - 30, HF + 30), out = M.map === 'xmas' ? HF + 24 + R() * 18 : HF + 2.5 + Math.pow(R(), 0.7) * 32;
     const x = side === 0 ? along : side === 1 ? along : side === 2 ? out : -out;
     const z = side === 0 ? out : side === 1 ? -out : along;
     if (M.gates.some(g => Math.abs(x - g.x) < 7 && Math.sign(z) === g.dir && Math.abs(z) < HF + 14)) continue;
@@ -306,7 +320,7 @@ export function buildWorld(M, quality = 'medium') {
     const out = [];
     for (let i = 0; i < n * 4 && out.length < n; i++) {
       const x = inside ? R.range(-HF + 1, HF - 1) : R.range(-HF - 20, HF + 20), z = inside ? R.range(-HF + 1, HF - 1) : R.range(-HF - 20, HF + 20);
-      if (inside && blocked(x, z, pad)) continue;
+      if (inside && (blocked(x, z, pad) || (M.isIndoors && M.isIndoors(x, z)))) continue;
       if (!inside && Math.abs(x) < HF + 1 && Math.abs(z) < HF + 1) continue;
       let pd = 99; for (const [ax, az, bx, bz] of paths) pd = Math.min(pd, segDist(x, z, ax, az, bx, bz));
       if (pd < 1.6) continue;

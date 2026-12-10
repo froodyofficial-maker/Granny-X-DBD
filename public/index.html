@@ -7,6 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23120a0c'/%3E%3Cpath d='M32 10c-9 8-14 16-14 24a14 14 0 0 0 28 0c0-8-5-16-14-24z' fill='%23b3201e'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<script>/* 1.8.0: the Christmas theme from the very first paint (the boot screen too) */try{var s=JSON.parse(localStorage.getItem('gdbd_settings')||'{}'),t=s.theme;if(t==='xmas'||(!t&&Date.now()>=Date.UTC(2026,11,1)))document.documentElement.classList.add('theme-xmas');}catch(e){}</script>
 </head>
 <body>
   <div id="game"></div>
@@ -48,6 +49,7 @@
         <div class="topright"><a class="inbox-btn discord-btn" id="discord-btn" href="https://discord.gg/WXvAJ2sgVP" target="_blank" rel="noopener" title="Join the official Discord server"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1.1a15.7 15.7 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17 17 0 0 0 5.2 2.6l1.1-1.8c-.6-.2-1.2-.5-1.7-.8l.4-.3a12 12 0 0 0 11.4 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.8a17 17 0 0 0 5.2-2.6c.4-4.4-.7-8.3-3.1-11.7zM8.5 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1z"/></svg><span class="dc-lbl">Discord</span></a><button class="inbox-btn lb-btn" id="lb-btn" title="Leaderboard"><span class="lb-ico"></span></button><button class="inbox-btn friends-btn" id="friends-btn" title="Friends"><span class="fr-ico"></span><span class="badge hidden" id="friends-badge"></span></button><button class="inbox-btn" id="inbox-btn" title="Inbox"><span class="ib-ico"></span><span class="badge hidden" id="inbox-badge"></span></button><button class="profile" id="profile" title="Profile: name, avatar, title, backup"></button></div>
     <button class="news-card season-card hidden" id="season-card" title="Open Progress"></button>
     <button class="news-card vi-card hidden" id="vi-card" title="Vice Nights: the VI badge challenge"></button>
+    <button class="news-card cup-card hidden" id="cup-card" title="Tournament: the fastest bot match wins"></button>
     <div class="last-updated" id="last-updated" title=""></div>
     <div id="show-drag" class="hidden"><span>Drag to rotate<span class="pc-only"> · Scroll to zoom</span></span></div>
 
@@ -74,7 +76,7 @@
           <div class="field"><label>Survivor bot difficulty <span class="hint-inline">(your teammates, or the ones you hunt)</span></label>
             <div class="seg" id="bots-sdiff"><button data-v="easy">Easy</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Hard</button></div></div>
           <div class="field" id="bots-map-row"><label>Map</label>
-            <select id="bots-map"><option value="granny">Granny's House</option><option value="granny1">Granny's Old House</option><option value="forest">Slendrina: The Forest</option><option value="random">Random</option></select></div>
+            <select id="bots-map"><option value="granny">Granny's House</option><option value="granny1">Granny's Old House</option><option value="forest">Slendrina: The Forest</option><option value="xmas">Mistletoe Lane</option><option value="random">Random</option></select></div>
           <div class="loadout-mini" id="bots-loadout"></div>
           <div class="actions"><button class="btn primary big" id="btn-bots-start">Ready</button></div>
         </section>
@@ -133,7 +135,7 @@
                 <div class="field"><label>Visibility</label><div class="seg" id="lobby-vis"><button data-v="public">Public</button><button data-v="private">Private</button></div></div>
                 <div class="field"><label>Game mode</label><select id="lobby-gm"></select></div>
                 <label class="check"><input type="checkbox" id="lobby-fill" checked> Fill empty slots with bots</label>
-                <div class="field"><label>Map</label><select id="lobby-map"><option value="granny">Granny's House</option><option value="granny1">Granny's Old House</option><option value="forest">Slendrina: The Forest</option><option value="random">Random</option></select></div>
+                <div class="field"><label>Map</label><select id="lobby-map"><option value="granny">Granny's House</option><option value="granny1">Granny's Old House</option><option value="forest">Slendrina: The Forest</option><option value="xmas">Mistletoe Lane</option><option value="random">Random</option></select></div>
                 <div class="field"><label>Bot difficulty</label><div class="seg" id="lobby-diff"><button data-v="easy">Easy</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Hard</button></div></div>
               </div>
               <div class="chat"><div id="chat-log"></div><input id="chat-in" maxlength="120" placeholder="Say something… (Enter)"></div>
@@ -175,9 +177,11 @@
             <p class="hint" id="set-style-hint"></p></div>
           <label class="check"><input type="checkbox" id="set-dynres"> Dynamic resolution (keeps the frame rate smooth on slower devices)</label>
           <label class="check"><input type="checkbox" id="set-fps"> Show FPS counter</label>
+          <label class="check"><input type="checkbox" id="set-mtimer"> Show match timer (top right)</label>
           <label class="check"><input type="checkbox" id="set-lb"> Show me on the online leaderboard (name, level, kills, escapes, collectables)</label>
-          <label class="check hidden" id="set-vi-row"><input type="checkbox" id="set-vi"> GTA VI theme (neon menus and GTA-style loading screens)</label>
-          <label class="check hidden" id="set-vimus-row"><input type="checkbox" id="set-vimus"> GTA VI menu music (with the theme)</label>
+          <div class="field" id="set-theme-row"><label>Theme <span class="hint-inline">(menus, loading screens and music; every theme you own stays yours)</span></label><div class="th-list" id="set-themes"></div></div>
+          <label class="check" id="set-vimus-row"><input type="checkbox" id="set-vimus"> Theme menu music (Christmas / GTA VI)</label>
+          <label class="check" id="set-snow-row"><input type="checkbox" id="set-snow"> Snow on the maps with the Christmas theme (from the next match)</label>
           <div class="field mobile-only"><label>Touch controls</label><button class="btn" id="tc-edit">Edit touch controls</button><p class="hint">Move and resize the on-screen buttons.</p></div>
           <div class="field"><label>Brightness <span id="set-bright-v">100%</span></label><input type="range" id="set-bright" min="0.6" max="1.8" step="0.05" value="1"></div>
           <div class="field"><label><span class="pc-only">Mouse</span><span class="touch-word">Look</span> sensitivity <b id="set-sens-v"></b></label><input type="range" id="set-sens" min="0.2" max="3" step="0.05"></div>
@@ -204,6 +208,7 @@
         <section id="p-profile" class="hidden"><div id="profile-body"></div></section>
         <section id="p-vi" class="hidden"><div id="vi-body"></div></section>
         <section id="p-lb" class="hidden"><div id="lb-body"></div></section>
+        <section id="p-cup" class="hidden"><div id="cup-body"></div></section>
         <section id="p-friends" class="hidden"><div id="friends-body"></div></section>
         <section id="p-help" class="hidden">
           <div class="help">
@@ -317,6 +322,7 @@
     <div id="controls-hint"></div>
     <div id="netstat" class="netstat hidden"></div>
     <div id="fps" class="hidden"></div>
+    <div id="mtimer" class="hidden"><div id="mt-l">Match time</div><div id="mt-v">0:00</div></div>
   </div>
   <canvas id="skill" width="200" height="200" class="hidden"></canvas>
   <div id="scoreboard" class="hidden"></div>

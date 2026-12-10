@@ -516,7 +516,7 @@ export const NEWSLETTER = '';
 export const PLAY_K = ['granny', 'grandpa', 'slendrina', 'angeline', 'nosferatu', 'father'].filter(k => !KILLERS[k].from || nowMs() >= KILLERS[k].from), PLAY_S = ['mara', 'eli', 'june', 'tomas'];
 export const playable = c => PLAY_K.includes(c) || PLAY_S.includes(c);
 export const DISCORD = 'https://discord.gg/WXvAJ2sgVP';
-export const VERSION = '1.7.0';
+export const VERSION = '1.8.0';
 // 1.5.3: collectables. Each one may turn up somewhere on the map at the start of a match (its chance), lying in a random
 // spot; whoever walks over it first keeps it (it counts on their profile, can be shown in 3D, and goes on the leaderboard).
 // glb: a model in public/models; else made in code (collect.js)
@@ -532,6 +532,19 @@ export const RARITY = { common: '#b8b0a4', uncommon: '#6fcf6a', rare: '#5aa7ff',
 // Inbox entries with `email: true` are big updates: they are emailed to newsletter subscribers
 // automatically (tools/email-updates.mjs). Small tweaks leave it out and are never mailed.
 export const INBOX = [
+  {
+    id: 'gdbd180', version: '1.8.0', date: '10 Dec 2026', title: 'The Tournament and a snowy Christmas', tag: 'Event',
+    body: [
+      "The Tournament, our first one, runs from 10 December until 12 December, 11:59 PM (UTC). The challenge: the shortest bot match you can win. Pick any killer and any mode (not Custom Game), kill every survivor as fast as you can, and your best time goes on the global leaderboard inside the game.",
+      'The prize: the fastest player wins a Discord profile effect of their choice, worth under $8. You can only receive it as a member of the official Discord server, so join it from the Discord button (top right) and post your claim code from the Tournament panel in the tournament channel.',
+      'Rules: a full team of bot survivors (4, or 8 in Two Killers), every one of them sacrificed, executed or killed, and no escapes. The time is the match clock, from the first second of play to the last kill. Any bot difficulty: it shows next to your time.',
+      'The Christmas theme is here and free for everyone: snowy menus with Christmas lights and a tree by the campfire, Christmas loading screens for every character, snow on every map and its own menu music. We have switched everyone to it; themes you bought (like the GTA VI theme) are still yours: equip them again any time in Settings or Store > Add-ons.',
+      'Snow on the maps: snow on the ground and on the pines, snow falling (not indoors). Switch it off in Settings if you prefer the old ground.',
+      'Themes are now one list in Settings and the Store: pick the one you want, one at a time.',
+      'New map: Mistletoe Lane. A little street that was celebrating Christmas when she came: lights on every roof, a tree in the square, a snowman on every lawn, and houses you can walk into. Don\'t look too closely at who is still sat at the dinner table.',
+      'A match timer now sits in the top right corner of the screen, so you always know your Tournament time. Turn it off in Settings > Show match timer.',
+    ],
+  },
   {
     id: 'gdbd170', version: '1.7.0', date: 'Nov 2026', title: 'Executions, gore and Custom Games', tag: 'Update',
     body: [

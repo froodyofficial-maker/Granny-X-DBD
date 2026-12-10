@@ -4,6 +4,8 @@
 // It is drawn with the game's own renderer (one WebGL context for the whole app: a second one next to a
 // match being built is what crashed the page on some PCs). The game and menu do not draw while this is up.
 import { nowMs } from './config.js';
+import { XMAS_TIPS } from './xmas.js';
+import { CUP } from './cup.js';
 import * as THREE from 'three';
 import { loadGranny, loadGrandpa, loadSlendrina, loadAngeline, loadNosferatu, loadSpiderMom, grannyReady, grandpaReady, slendrinaReady, angelineReady, nosferatuReady, fatherReady } from './grannyGlb.js';
 import { PLAY_K } from './config.js';
@@ -53,7 +55,9 @@ function ui() {
     <div class="ls-card" id="ls-card"><div class="ls-kname" id="ls-kname"></div><div class="ls-kpow" id="ls-kpow"></div></div>
     <div class="ls-hud"><div class="ls-msg" id="ls-msg"></div><div class="ls-bar"><i></i></div><div class="ls-tip" id="ls-tip"></div></div>
     <div class="vl" id="vl"><div class="vl-art" id="vl-art"></div><div class="vl-shade"></div>
+      <div class="vl-snow" aria-hidden="true"><i></i><i></i><i></i></div><div class="vl-lights" aria-hidden="true"></div>
       <div class="vl-logos"><span class="lg-granny"></span><i>×</i><span class="lg-dbd"></span></div><span class="vl-gta"></span>
+      <div class="vl-xm"><small>Merry Christmas</small><b>Tournament</b><span>Fastest bot match wins · until 12 Dec</span></div>
       <div class="vl-foot"><div class="vl-tip" id="vl-tip"></div><div class="vl-load"><span id="vl-msg">Loading</span><i class="vl-spin"></i></div></div></div>`;
   return el;
 }
@@ -186,7 +190,13 @@ function frame(now) {
 }
 
 let tipT = 0, tipI = Math.floor(Math.random() * TIPS.length);
-function tip() { const el = $('ls-tip'); if (el) el.textContent = TIPS[tipI++ % TIPS.length]; const v = $('vl-tip'); if (v) { const L = VI_TIPS.filter(t => typeof t === 'string' || nowMs() < Date.UTC(2026, 11, 1)).map(t => t.t || t); v.textContent = L[tipI % L.length]; } }
+function tip() {
+  const el = $('ls-tip'); if (el) el.textContent = TIPS[tipI++ % TIPS.length];
+  const v = $('vl-tip'); if (!v) return;
+  const L = document.documentElement.classList.contains('theme-xmas') ? XMAS_TIPS.filter(t => nowMs() < CUP.until || !/Cup/.test(t))
+    : VI_TIPS.filter(t => typeof t === 'string' || nowMs() < Date.UTC(2026, 11, 1)).map(t => t.t || t);
+  v.textContent = L[tipI % L.length];
+}
 // 1.5.3: the GTA-style loading screen while Vice Nights runs (html.theme-vi): comic panels of the killers (img/ls/*.jpg,
 // through the stylesheet) cross-fading with a slow pan, the logos, a tip and a spinner. All CSS, so it keeps moving while
 // the page is busy building the match; the 3D reel isn't started under it.
@@ -224,7 +234,10 @@ export function showLoading(on, msg, isLite, rendererOf) {
   if (on === want) return;
   want = on;
   el.classList.toggle('hidden', !on);
-  const gta = on && document.documentElement.classList.contains('theme-vi'); el.classList.toggle('vi-ls', gta);
+  // (1.8.0: the Christmas theme uses the same illustrated screen, with its own art, snow and tips)
+  const xm = on && document.documentElement.classList.contains('theme-xmas'), gta = on && (xm || document.documentElement.classList.contains('theme-vi'));
+  el.classList.toggle('vi-ls', gta); el.classList.toggle('xm-ls', xm);
+  const xb = el.querySelector('.vl-xm'); if (xb) xb.classList.toggle('hidden', nowMs() >= CUP.until);
   if (gta) fillArt(); // (restarts the cross-fade from your own character)
   // the loading screen is see-through over the 3D canvas it draws on: hide the menu / HUD in between
   document.documentElement.classList.toggle('ls-up', on);

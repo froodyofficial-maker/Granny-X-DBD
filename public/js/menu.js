@@ -7,6 +7,7 @@ import { tex } from './textures.js';
 import { mat, makeSurvivor, makeKiller, animate, treeGeos, pineGeo, rockGeo, makeCage } from './models.js';
 import { makeSidekickModel, loadTed } from './sidekicks.js';
 import { rng } from './map.js';
+import { snowify } from './themeworld.js';
 
 // the showroom: a lit clearing off to the side where the Store and Loadout show one character standing
 const SHOW = new THREE.Vector3(14, 0, 9);
@@ -16,24 +17,25 @@ const VIEWS = {
 };
 
 export class MenuScene {
-  constructor(quality = 'medium') {
+  constructor(quality = 'medium', opts = {}) {
     const hiQ = quality === 'high' || quality === 'medium';
     this.q = quality;
+    const winter = this.winter = !!opts.winter; // 1.8.0: the Christmas theme: snow on the ground and trees, falling snow, a tree with lights
     const R = rng(1234);
     const scene = this.scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x07080c);
-    scene.fog = new THREE.FogExp2(0x0a0b10, 0.055);
+    scene.background = new THREE.Color(winter ? 0x080b14 : 0x07080c);
+    scene.fog = new THREE.FogExp2(winter ? 0x0e1420 : 0x0a0b10, winter ? 0.048 : 0.055);
     this.camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
     this.mode = 'survivor'; this.t = 0;
     this.camPos = VIEWS.survivor.pos.clone(); this.camLook = VIEWS.survivor.look.clone();
 
-    scene.add(new THREE.HemisphereLight(0x4a5a88, 0x201410, 1.1));
+    scene.add(new THREE.HemisphereLight(winter ? 0x6a7ca8 : 0x4a5a88, winter ? 0x283040 : 0x201410, 1.1));
     scene.add(new THREE.AmbientLight(0x30303a, 0.6));
     const moon = new THREE.DirectionalLight(0x8aa0d8, 0.55); moon.position.set(-10, 20, 6); scene.add(moon);
 
     // ground
-    const gt = tex('ground');
-    const gmat = mat(0x6a6858, { map: 'ground', rough: 1 });
+    const gt = tex(winter ? 'snow' : 'ground');
+    const gmat = winter ? mat(0xb8c2d2, { map: 'snow', rough: 0.85 }) : mat(0x6a6858, { map: 'ground', rough: 1 });
     const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 48), gmat);
     gt.map.repeat.set(30, 30); if (gt.normalMap) gt.normalMap.repeat.set(30, 30);
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -97,7 +99,8 @@ export class MenuScene {
       scene.add(im);
     };
     const pines = trees.filter(t => !t.dead), deads = trees.filter(t => t.dead);
-    inst(pine.trunk, barkM, pines, 1); inst(pine.leaves, needleM, pines, 1); inst(dead.trunk, barkM, deads, 1.2);
+    inst(pine.trunk, barkM, pines, 1); inst(winter ? snowify(pine.leaves) : pine.leaves, needleM, pines, 1); inst(dead.trunk, barkM, deads, 1.2);
+    if (winter) this.buildWinter(scene, R, hiQ);
 
     // Granny's House behind the campfire, its porch facing the fire (it streams in after the menu opens)
     loadScene('granny_map').then(() => { const h = cloneScene('granny_map', !hiQ); if (h) { h.position.set(HOUSE.x, 0.01, HOUSE.z); scene.add(h); } });
@@ -204,6 +207,75 @@ export class MenuScene {
   }
   setShift(on) { this.shiftT = on ? 1 : 0; }
 
+  // 1.8.0: the Christmas look: falling snow round the camera, snow drifts, a decorated pine with blinking lights and a star
+  // by the campfire, a few presents under it
+  buildWinter(scene, R, hiQ) {
+    const n = hiQ ? 1400 : 700, base = new Float32Array(n * 3), pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { base[i * 3] = R() * 30 - 15; base[i * 3 + 1] = R() * 12; base[i * 3 + 2] = R() * 30 - 15; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.snow = { base, pos, n, pts: new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf2f6ff, size: 0.055, map: tex('glow').map, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })) };
+    this.snow.pts.frustumCulled = false; scene.add(this.snow.pts);
+    // drifts: low white mounds round the clearing
+    const driftM = mat(0xc4cedc, { map: 'snow', rough: 0.8 });
+    for (let i = 0; i < 26; i++) {
+      const a = R() * Math.PI * 2, r = 5 + R() * 14, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.hypot(x - 3.6, z - 4.6) < 3 || Math.hypot(x - SHOW.x, z - SHOW.z) < 3) continue;
+      const d = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), driftM);
+      d.scale.set(1 + R() * 2.2, 0.18 + R() * 0.25, 0.8 + R() * 1.6); d.position.set(x, -0.02, z); d.rotation.y = R() * 6; d.receiveShadow = true; scene.add(d);
+    }
+    // the Christmas tree, behind the fire on the left, where both views see it
+    const T = new THREE.Group(); T.position.set(-3.1, 0, -3.4);
+    const needle = new THREE.MeshLambertMaterial({ color: 0x1d3a26, map: tex('foliage').map });
+    const snowM = new THREE.MeshLambertMaterial({ color: 0xdfe6f2 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.6, 8), mat(0x4a3424, { map: 'bark' })); trunk.position.y = 0.3; T.add(trunk);
+    const tiers = [[1.15, 1.3, 0.55], [0.95, 1.1, 1.15], [0.74, 1.0, 1.7], [0.52, 0.85, 2.2], [0.3, 0.7, 2.62]];
+    for (const [r, h, y] of tiers) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 14, 1, true), needle); c.position.y = y + h / 2; c.castShadow = true; T.add(c);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, h * 0.4, 14, 1, true), snowM); cap.position.y = y + h * 0.82; T.add(cap);
+    }
+    // bulbs on a spiral, three colours that blink in turn
+    const cols = [0xff3a2a, 0xffc24a, 0x48e06a, 0x5aa8ff];
+    this.bulbs = cols.map(c => {
+      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.2), toneMapped: false });
+      return { m, base: new THREE.Color(c).multiplyScalar(2.2) };
+    });
+    const bg = new THREE.SphereGeometry(0.045, 8, 6), per = cols.map(() => []);
+    for (let i = 0; i < 64; i++) {
+      const f = i / 64, y = 0.65 + f * 2.45, r = 1.12 * (1 - f) * 0.98 + 0.05, a = f * Math.PI * 2 * 5.5;
+      per[i % cols.length].push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+    }
+    per.forEach((list, k) => { const im = new THREE.InstancedMesh(bg, this.bulbs[k].m, list.length); const M4 = new THREE.Matrix4(); list.forEach((p, i) => im.setMatrixAt(i, M4.makeTranslation(p.x, p.y, p.z))); T.add(im); });
+    // the star
+    const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, rr = i % 2 ? 0.07 : 0.17; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
+    const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd56a).multiplyScalar(2.4), toneMapped: false }));
+    star.position.set(0, 3.42, 0); T.add(star); this.star = star;
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow').map, color: 0xffcf70, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(1.1); halo.position.copy(star.position); T.add(halo);
+    // presents
+    const wrap = [[0xb3201e, 0xf0d070], [0x1e6a3a, 0xe8e0d0], [0x2a4a9a, 0xe8c050], [0x8a1a5a, 0xf0f0f0]];
+    wrap.forEach(([c, rb], i) => {
+      const a = i * 1.6 + 0.4, d = 0.7 + (i % 2) * 0.25, w = 0.28 + (i % 3) * 0.08, h = 0.2 + (i % 2) * 0.1;
+      const b = new THREE.Group(); b.position.set(Math.cos(a) * d, h / 2, Math.sin(a) * d); b.rotation.y = a * 1.7;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })); box.castShadow = true; b.add(box);
+      const rm = new THREE.MeshStandardMaterial({ color: rb, roughness: 0.4, metalness: 0.3 });
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, h + 0.01, 0.04), rm), r2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, h + 0.01, w + 0.01), rm); b.add(r1, r2);
+      T.add(b);
+    });
+    this.treeLight = new THREE.PointLight(0xffb070, 5, 6, 1.6); this.treeLight.position.set(0, 1.6, 0.6); T.add(this.treeLight);
+    scene.add(T);
+  }
+  updateWinter(t, cam) {
+    if (!this.snow) return;
+    const { base, pos, n } = this.snow, fx = cam.position.x - 15, fz = cam.position.z - 15;
+    for (let i = 0; i < n; i++) {
+      const x = base[i * 3] + Math.sin(t * 0.6 + i) * 0.5 + t * 0.35, z = base[i * 3 + 2] + Math.cos(t * 0.5 + i * 0.7) * 0.5;
+      pos[i * 3] = fx + (((x - fx) % 30) + 30) % 30; pos[i * 3 + 1] = ((base[i * 3 + 1] - t * (0.7 + (i % 5) * 0.12)) % 12 + 12) % 12; pos[i * 3 + 2] = fz + (((z - fz) % 30) + 30) % 30;
+    }
+    this.snow.pts.geometry.attributes.position.needsUpdate = true;
+    this.bulbs.forEach((b, i) => b.m.color.copy(b.base).multiplyScalar(Math.sin(t * 1.9 + i * 1.6) > -0.5 ? 1 : 0.25));
+    this.star.rotation.y = Math.sin(t * 0.6) * 0.4;
+    this.treeLight.intensity = 4.5 + Math.sin(t * 1.9) * 0.8;
+  }
+
   update(dt, renderer) {
     this.t += dt;
     const t = this.t;
@@ -254,6 +326,7 @@ export class MenuScene {
     if (this.lanternLight) { const p = new THREE.Vector3(); this.killerRig.j.handL.getWorldPosition(p); this.lanternLight.position.copy(p); this.lanternLight.intensity = 7 + Math.sin(t * 9) * 1.2; }
     this.redLight.intensity = 42 + Math.sin(t * 2.1) * 8;
     for (const s of this.fogSprites) { s.position.x += s.userData.v * dt; if (s.position.x > -1) s.position.x = -12; }
+    if (this.winter) this.updateWinter(t, cam);
     renderer.render(this.scene, cam);
   }
   dispose() { this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }

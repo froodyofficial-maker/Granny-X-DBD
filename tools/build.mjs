@@ -46,9 +46,9 @@ const extraGlb = ['ghosttrap', 'granny_map', 'granny1_map', 'slendrina', 'angeli
 const musicTag = existsSync(join(pub, 'audio/menu.mp3')) ? `<script id="nb-music-mp3" type="application/octet-stream">${readFileSync(join(pub, 'audio/menu.mp3')).toString('base64')}</script>\n` : '';
 // 1.5.3: Granny's House background music (#nb-granny3-mp3)
 // (1.6.0: and the GTA VI theme's menu music, audio/vitheme.mp3, when it's there)
-const musicTag2 = ['granny3', 'vitheme'].filter(n => existsSync(join(pub, 'audio/' + n + '.mp3'))).map(n => `<script id="nb-${n}-mp3" type="application/octet-stream">${readFileSync(join(pub, 'audio/' + n + '.mp3')).toString('base64')}</script>\n`).join('');
+const musicTag2 = ['granny3', 'vitheme', 'xmas'].filter(n => existsSync(join(pub, 'audio/' + n + '.mp3'))).map(n => `<script id="nb-${n}-mp3" type="application/octet-stream">${readFileSync(join(pub, 'audio/' + n + '.mp3')).toString('base64')}</script>\n`).join('');
 // the map vote cards' pictures (the exe / apk have no img/ folder next to the page)
-const mapImgs = Object.fromEntries(['granny', 'granny1', 'forest'].filter(n => existsSync(join(pub, 'img/maps/' + n + '.jpg'))).map(n => [n, 'data:image/jpeg;base64,' + readFileSync(join(pub, 'img/maps/' + n + '.jpg')).toString('base64')]));
+const mapImgs = Object.fromEntries(['granny', 'granny1', 'forest', 'xmas'].filter(n => existsSync(join(pub, 'img/maps/' + n + '.jpg'))).map(n => [n, 'data:image/jpeg;base64,' + readFileSync(join(pub, 'img/maps/' + n + '.jpg')).toString('base64')]));
 const mapImgTag = `<script>window.__MAPIMG=${JSON.stringify(mapImgs)}</script>\n`;
 // 1.6.0: the photo-scanned surfaces (public/tex/*/*.ktx2) and the KTX2 decoder go into the offline file too (pbr.js maps their
 // URLs to these): before, the exe and the APK never had them and showed only the painted textures

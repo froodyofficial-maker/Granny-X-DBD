@@ -25,80 +25,11 @@ export function rng(seed) {
   return f;
 }
 
-const T = 0.18; // wall half-thickness
-
-// ---------- template context: place walls, windows, barricades, props in a rotated local frame ----------
-export function makeCtx(M, R, cx, cz, rot) {
-  const rp = (x, z) => {
-    switch (rot) {
-      case 1: return [cx - z, cz + x];
-      case 2: return [cx - x, cz - z];
-      case 3: return [cx + z, cz - x];
-      default: return [cx + x, cz + z];
-    }
-  };
-  const odd = rot % 2 === 1;
-  const rax = a => (odd ? (a === 'x' ? 'z' : 'x') : a);
-  const C = {
-    rp,
-    box(x, z, hx, hz, h, kind = 'crate', style = 'wood') {
-      const [wx, wz] = rp(x, z);
-      const b = { x: wx, z: wz, hx: odd ? hz : hx, hz: odd ? hx : hz, h, kind, style };
-      M.boxes.push(b); return b;
-    },
-    circle(x, z, r, h, kind = 'rock') {
-      const [wx, wz] = rp(x, z);
-      const c = { x: wx, z: wz, r, h, kind, s: R.range(0.85, 1.2), rot: R.range(0, 6.28) };
-      M.circles.push(c);
-      if (kind === 'tree') M.trees.push(c); else if (kind === 'rock') M.rocks.push(c); else (M.props ||= []).push(c);
-      return c;
-    },
-    seg(x1, z1, x2, z2, style, h = 3) {
-      const [a1, b1] = rp(x1, z1), [a2, b2] = rp(x2, z2);
-      const len = Math.hypot(a2 - a1, b2 - b1);
-      if (len < 0.05) return;
-      const vert = Math.abs(a1 - a2) < Math.abs(b1 - b2);
-      M.boxes.push({
-        x: (a1 + a2) / 2, z: (b1 + b2) / 2,
-        hx: vert ? T : len / 2 + T, hz: vert ? len / 2 + T : T,
-        h: h * R.range(0.82, 1.05), kind: 'wall', style,
-      });
-    },
-    windowWall(x1, z1, x2, z2, style, f = 0.5, w = 1.5, h = 3) {
-      const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
-      const cxl = x1 + dx * f, czl = z1 + dz * f;
-      C.seg(x1, z1, cxl - ux * w / 2, czl - uz * w / 2, style, h);
-      C.seg(cxl + ux * w / 2, czl + uz * w / 2, x2, z2, style, h);
-      const [wx, wz] = rp(cxl, czl);
-      const along = Math.abs(ux) > Math.abs(uz) ? 'x' : 'z';
-      const wAlongWorld = rax(along);
-      const sill = { x: wx, z: wz, hx: wAlongWorld === 'x' ? w / 2 : 0.22, hz: wAlongWorld === 'z' ? w / 2 : 0.22, h: 0.95, kind: 'sill', style };
-      M.boxes.push(sill);
-      M.visual.push({ type: 'lintel', x: wx, z: wz, hx: sill.hx === 0.22 ? T : sill.hx, hz: sill.hz === 0.22 ? T : sill.hz, y0: 2.15, y1: h * 0.95, style });
-      M.windows.push({ id: M.windows.length, x: wx, z: wz, axis: wAlongWorld === 'x' ? 'z' : 'x', half: w / 2 });
-    },
-    doorWall(x1, z1, x2, z2, style, f = 0.5, w = 1.9, barricade = false, h = 3) {
-      const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
-      const cxl = x1 + dx * f, czl = z1 + dz * f;
-      C.seg(x1, z1, cxl - ux * w / 2, czl - uz * w / 2, style, h);
-      C.seg(cxl + ux * w / 2, czl + uz * w / 2, x2, z2, style, h);
-      if (barricade) {
-        const along = Math.abs(ux) > Math.abs(uz) ? 'x' : 'z';
-        C.barricade(cxl, czl, along === 'x' ? 'z' : 'x', w / 2 - T);
-      }
-    },
-    barricade(x, z, crossAxisLocal, half = 0.9) {
-      const [wx, wz] = rp(x, z);
-      M.bars.push({ id: M.bars.length, x: wx, z: wz, axis: rax(crossAxisLocal), half, lean: R() < 0.5 ? 1 : -1 });
-    },
-  };
-  return C;
-}
-
-
+import { makeCtx, T } from './mapctx.js';
+export { makeCtx };
 
 export function buildMap(seed, map) {
-  const M = map === 'granny1' || map === 'forest' || map === 'city' ? buildArena(seed, map) : buildGrannyHouse(seed);
+  const M = map === 'granny1' || map === 'forest' || map === 'city' || map === 'xmas' ? buildArena(seed, map) : buildGrannyHouse(seed);
   addChests(M, seed);
   return M;
 }
@@ -249,8 +180,9 @@ function buildArena(seed, map) {
     const cx = XS ? XS[i] : -off + i * 20, cz = ZS ? ZS[j] : -off + j * 20;
     if (FO && FO.marks[i + ',' + j]) { cells.push({ i, j, cx, cz, t: 'mark', mark: FO.marks[i + ',' + j], rot: 0 }); continue; }
     if (i === mid && j === mid) { cells.push({ i, j, cx, cz, t: centre, rot: R.int(0, 1) * 2 }); continue; }
-    const jit = CI ? 0 : 1;
-    cells.push({ i, j, cx: cx + R.range(-jit, jit), cz: cz + R.range(-jit, jit), t: R.pick(tnames), rot: R.int(0, 3) });
+    const jit = CI || (TH && TH.grid) ? 0 : 1; // (the city and Mistletoe Lane: on an exact street grid)
+    const t = R.pick(tnames), rot = R.int(0, 3);
+    cells.push({ i, j, cx: cx + R.range(-jit, jit), cz: cz + R.range(-jit, jit), t, rot: (TH && TH.orient && TH.orient(t, cx, cz, R)) ?? rot });
   }
   // survivors spawn in one corner, killer in the opposite one: keep those corner cells open
   const corner = R.int(0, 3);
@@ -334,7 +266,8 @@ function buildArena(seed, map) {
   // ---------- boundary + exit gates ----------
   const HALF = half, gr = half - 26;
   // (the city: the gates stand at the end of a street)
-  const gx1 = CI ? R.pick([-33, -11, 11, 33]) : Math.round(R.range(-gr, gr)), gx2 = CI ? R.pick([-33, -11, 11, 33]) : Math.round(R.range(-gr, gr));
+  const GX = CI ? [-33, -11, 11, 33] : TH && TH.gateXs; // (at the end of a street)
+  const gx1 = GX ? R.pick(GX) : Math.round(R.range(-gr, gr)), gx2 = GX ? R.pick(GX) : Math.round(R.range(-gr, gr));
   const gateDefs = [{ x: gx1, z: -HALF, dir: -1 }, { x: gx2, z: HALF, dir: 1 }];
   const BW = 0.5, BH = 4.2;
   const bound = (x1, x2, z) => { if (x2 - x1 > 0.1) M.boxes.push({ x: (x1 + x2) / 2, z, hx: (x2 - x1) / 2, hz: BW, h: BH, kind: 'boundary', style: TH ? TH.boundary : FO ? 'boards' : 'stone' }); };
@@ -360,6 +293,7 @@ function buildArena(seed, map) {
 
   // ---------- scatter trees ----------
   const near = (x, z, pad) => {
+    if (M.xhouses && M.xhouses.some(h => x > h.x0 - pad && x < h.x1 + pad && z > h.z0 - pad && z < h.z1 + pad)) return true; // (Mistletoe Lane: no trees in the houses)
     for (const b of M.boxes) if (Math.abs(x - b.x) < b.hx + pad && Math.abs(z - b.z) < b.hz + pad) return true;
     for (const c of M.circles) if (Math.hypot(x - c.x, z - c.z) < c.r + pad) return true;
     for (const w of M.windows) if (Math.hypot(x - w.x, z - w.z) < pad + 2) return true;

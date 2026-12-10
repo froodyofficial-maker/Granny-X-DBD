@@ -9,6 +9,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { initPhoto, photosPending } from './pbr.js';
 import { realistic, nightEnv } from './gfx.js';
 import { KILLERS, SURVIVORS, SURV_PERKS, KILLER_PERKS, RULES, MODES, ITEMS, skinOf, HALF, SIDEKICKS, addonMods } from './config.js';
+import { cupOpen } from './cup.js';
 import { buildWorld, updateWorld, pointBlocked, QUALITY, qualityOf, GFXO } from './world.js';
 import { chuckyReady } from './chuckyGlb.js';
 import { realismReady } from './realism.js';
@@ -535,6 +536,20 @@ export class Game {
       if (p && p.catch) p.catch(() => { try { const p2 = c.requestPointerLock(); if (p2 && p2.catch) p2.catch(() => {}); } catch {} });
     } catch { try { c.requestPointerLock(); } catch {} }
   }
+  // 1.8.0 (winter): no snow falling inside a building. A ray straight up from the camera, 4 times a second, against the
+  // house model; under a roof the snow fades out, outside it fades back in
+  snowRoof(dt) {
+    const F = this.W && this.W.fx && this.W.fx.snow; if (!F) return;
+    this.roofT = (this.roofT || 0) - dt;
+    if (this.roofT <= 0 && this.W.glb) {
+      this.roofT = 0.25;
+      const rc = this.roofRay ||= new THREE.Raycaster(), c = this.camera.position;
+      rc.set(new THREE.Vector3(c.x, c.y + 0.1, c.z), new THREE.Vector3(0, 1, 0)); rc.near = 0; rc.far = 25;
+      this.underRoof = rc.intersectObject(this.W.glb, true).length > 0;
+    }
+    F.k = (F.k ?? 1) + ((this.underRoof ? 0 : 1) - (F.k ?? 1)) * Math.min(1, dt * 3);
+    F.pts.material.opacity = 0.8 * F.k; F.pts.visible = F.k > 0.02;
+  }
   pause(on) {
     this.paused = on;
     $('pause').classList.toggle('hidden', !on);
@@ -818,6 +833,7 @@ export class Game {
     this.updateGore(dt, S, me);
     this.updateDark(dt, S, me);
     updateWorld(this.W, this.M, S, this.t, dt, this.camFocus || me);
+    this.snowRoof(dt);
     this.updateCamera(dt, S, me);
     if (window.__cine) window.__cine(this, S, dt); // film camera (trailer capture)
     this.updateAuras(S, me);
@@ -3103,6 +3119,17 @@ export class Game {
     else if (S.mode && S.mode !== 'classic' && MODES[S.mode]) clock = `<div class="mode-clock">${MODES[S.mode].name}</div>`;
     this.setText('objective', obj.replace('class="collapse"><div style="width:', 'class="collapse"><div style="max-width:100%;width:') + clock);
     $('objective').classList.toggle('powered', !!S.gatesPowered);
+    // 1.8.0: the match timer, top right (Settings > Show match timer, on by default). It reads the match's own clock (S.t:
+    // it only runs while the match is being played), the same one the Tournament times: during the Tournament a bot match
+    // played as the killer says so
+    const tOn = this.settings.matchTimer !== false;
+    if (tOn !== this.mtOn) { this.mtOn = tOn; $('mtimer').classList.toggle('hidden', !tOn); document.body.classList.toggle('mt-on', tOn); }
+    if (tOn) {
+      const t = Math.max(0, S.t || 0), cup = cupOpen() && this.session && this.session.kind === 'bots' && me.role === 'killer' && !(this.session.opts && (this.session.opts.sandbox || this.session.opts.mode === 'custom'));
+      this.setText('mt-l', cup ? 'Tournament run' : 'Match time');
+      this.setText('mt-v', `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}<small>.${Math.floor((t * 10) % 10)}</small>`);
+      if (cup !== this.mtCup) { this.mtCup = cup; $('mtimer').classList.toggle('cup', cup); }
+    }
     // team
     for (const p of S.players) {
       const el = $('tm-' + p.id);

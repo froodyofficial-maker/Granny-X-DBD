@@ -4,7 +4,9 @@ import { buildMap } from './map.js';
 import { Sim } from './sim.js';
 import { Bots } from './bots.js';
 import { Game } from './game.js';
-import { QUALITY, setGfxOverrides } from './world.js';
+import { QUALITY, setGfxOverrides, setWinter } from './world.js';
+import { CUP, cupState, cupOpen, cupRecord, cupOf, publishCupEntry, renderCup, cupCardHTML, cupAnnounce, watchBoard as watchCupBoard, stopBoard as stopCupBoard, fmtTime, myRank } from './cup.js';
+import { THEMES, ownsTheme, themesOwned, themeOf, setTheme, xmasMigrate, applyXmasTheme } from './xmas.js';
 import { setDetail } from './models.js';
 import { setStyle, realistic, nightEnv, refreshEnvs } from './gfx.js';
 import { initPhoto } from './pbr.js';
@@ -106,7 +108,7 @@ function detectQuality() {
   } catch { return 'low'; }
 }
 
-const settings = Object.assign({ name: 'Player' + Math.floor(Math.random() * 900 + 100), sens: 1, fov: 75, vol: 0.8, music: 0.7, invert: false, net: 'auto', dynres: true, showFps: false }, store.get('settings', {}));
+const settings = Object.assign({ name: 'Player' + Math.floor(Math.random() * 900 + 100), sens: 1, fov: 75, vol: 0.8, music: 0.7, invert: false, net: 'auto', dynres: true, showFps: false, matchTimer: true }, store.get('settings', {}));
 if (!QUALITY[settings.quality]) settings.quality = detectQuality();
 // 1.6.0: a phone on low / very low never uses the photo scans embedded in the offline file: free that memory
 if (MOBILE && (settings.quality === 'low' || settings.quality === 'potato')) { const t = document.getElementById('nb-tex'); if (t) t.remove(); }
@@ -227,7 +229,7 @@ let menuMode = 'survivor';
 function startBG() {
   if (menu) return;
   setDetail(settings.quality);
-  menu = new MenuScene(settings.quality);
+  menu = new MenuScene(settings.quality, { winter: themeOf(settings, profile) === 'xmas' });
   if (realistic() && settings.quality !== 'potato' && settings.quality !== 'low') menu.scene.environment = nightEnv(renderer, 0x1c2438, 0x0a0b10);
   renderer.shadowMap.enabled = settings.quality === 'high';
   renderer.setPixelRatio(Math.min(1.5, QUALITY[settings.quality].pixel));
@@ -303,7 +305,7 @@ function renderShowcase() {
 }
 
 // ---------- side panel ----------
-const SECTIONS = ['p-test', 'p-play', 'p-online', 'p-lobby', 'p-loadout', 'p-settings', 'p-help', 'p-inbox', 'p-pass', 'p-friends', 'p-profile', 'p-vi', 'p-lb'];
+const SECTIONS = ['p-test', 'p-play', 'p-online', 'p-lobby', 'p-loadout', 'p-settings', 'p-help', 'p-inbox', 'p-pass', 'p-friends', 'p-profile', 'p-vi', 'p-lb', 'p-cup'];
 let openSection = null;
 function openPanel(id, title, wide = false) {
   for (const p of SECTIONS) $(p).classList.toggle('hidden', p !== id);
@@ -325,6 +327,7 @@ function openPanel(id, title, wide = false) {
   if (id === 'p-vi') renderViPanel();
   if (id === 'p-lb') { publishMe(profile, myEntry, true); openBoard($('lb-body'), profile.fid, viBadge, r => openCard(r.id === profile.fid ? myCard() : r)); } else closeBoard();
   if (id === 'p-friends') renderFriends();
+  if (id === 'p-cup') openCup(); else stopCupBoard();
 }
 function closePanel(byPlayer) {
   // closing the lobby panel leaves the room, but only when the player closes it: the weekly awards popping
@@ -419,15 +422,15 @@ function viThemeHTML() {
   const own = ownsViTheme(profile);
   if (!own && !viOpen()) return '';
   return `<div class="ad-card vitheme-card legendary"><span class="vitheme-art"></span><div class="ad-b"><small>Theme · ${own ? 'yours for good' : 'until 30 November'}</small><b>GTA VI Theme</b><p>Neon sunset menus, GTA-style loading screens with art of every character, and the GTA VI menu music. Keep it after the event and switch it on whenever you like. Included in the GTA VI Pass.</p></div>
-    <div class="ad-buy">${own ? `<button class="btn ${settings.viTheme !== false ? '' : 'primary'}" data-vithemeon>${settings.viTheme !== false ? 'Turn off' : 'Turn on'}</button><span class="of-p eq">Owned</span>` : `<span class="ch-price">${price(VI.themePrice)}</span><button class="btn primary" data-vithemebuy>Buy</button>`}</div></div>`;
+    <div class="ad-buy">${own ? `<button class="btn ${themeOf(settings, profile) === 'vi' ? '' : 'primary'}" data-vithemeon>${themeOf(settings, profile) === 'vi' ? 'Unequip' : 'Equip'}</button><span class="of-p eq">Owned</span>` : `<span class="ch-price">${price(VI.themePrice)}</span><button class="btn primary" data-vithemebuy>Buy</button>`}</div></div>`;
 }
 function bindViPass(root) {
   root.querySelectorAll('[data-vithemebuy]').forEach(b => b.onclick = () => {
     if (ownsViTheme(profile) || !viOpen() || !spend(VI.themePrice, 'GTA VI Theme')) return;
-    (profile.themes ||= {}).vi = true; settings.viTheme = true; saveSettings(); saveProfile(); sound.play('escaped'); applyViTheme(settings, profile); renderThemeRows();
+    (profile.themes ||= {}).vi = true; setTheme(settings, 'vi'); saveSettings(); saveProfile(); sound.play('escaped'); applyTheme(); renderThemeRows();
     toast('The GTA VI theme is yours for good. Switch it in Settings.', 5000); try { renderStore(); } catch {}
   });
-  root.querySelectorAll('[data-vithemeon]').forEach(b => b.onclick = () => { settings.viTheme = settings.viTheme === false; saveSettings(); applyViTheme(settings, profile); renderThemeRows(); sound.play('click'); try { renderStore(); } catch {} });
+  root.querySelectorAll('[data-vithemeon]').forEach(b => b.onclick = () => equipTheme(themeOf(settings, profile) === 'vi' ? 'xmas' : 'vi'));
   root.querySelectorAll('[data-vipass]').forEach(b => b.onclick = () => {
     if (hasViPass() || !viOpen()) return;
     if (!spend(VI.passPrice, 'GTA VI Pass')) return;
@@ -441,7 +444,42 @@ function bindViPass(root) {
 }
 $('vi-card').addEventListener('click', () => { sound.init(); sound.play('click'); openPanel('p-vi', 'Vice Nights', true); });
 if (profile.vi && profile.vi.pass) (profile.themes ||= {}).vi = true; // (1.5.3 pass owners: the pass now includes the theme)
-applyViTheme(settings, profile); renderViCard();
+// 1.8.0: themes (xmas.js): one equipped at a time; the first start of 1.8.0 switches everyone to the Christmas theme once
+if (xmasMigrate(settings, profile)) { saveSettings(); saveProfile(); }
+function applyTheme() {
+  const t = themeOf(settings, profile);
+  settings.viTheme = t === 'vi';
+  applyViTheme(settings, profile); applyXmasTheme(t === 'xmas');
+  setWinter(t === 'xmas' && settings.snow !== false);
+  return t;
+}
+function equipTheme(id) {
+  if (!THEMES[id] || !ownsTheme(profile, id)) return;
+  const was = themeOf(settings, profile);
+  setTheme(settings, id); saveSettings(); applyTheme(); sound.play('click');
+  if ((was === 'xmas') !== (id === 'xmas') && menu && !session) { stopBG(); startBG(); } // (the 3D menu has its own winter dressing)
+  try { renderThemeRows(); } catch {} try { if (!$('store').classList.contains('hidden')) renderStore(); } catch {}
+}
+function themeCardsHTML() {
+  const cur = themeOf(settings, profile);
+  return `<div class="th-list">${Object.values(THEMES).filter(T => T.id !== 'vi' || ownsTheme(profile, 'vi')).map(T => { const own = ownsTheme(profile, T.id);
+    return `<button class="th-card ${cur === T.id ? 'on' : ''} ${own ? '' : 'locked'}" data-theme="${T.id}"><span class="th-art ${T.id}"></span><em>${cur === T.id ? 'Equipped' : own ? (T.free ? 'Free' : 'Owned') : 'Locked'}</em><b>${esc(T.name)}</b><p>${esc(T.desc)}</p></button>`; }).join('')}</div>`;
+}
+function bindThemeCards(root) { root.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => equipTheme(b.dataset.theme)); }
+applyTheme(); renderViCard();
+// ---------- 1.8.0: Granny's Christmas Cup (cup.js) ----------
+const cupCtx = { toast: (m, ms) => toast(m, ms), play: () => { closePanel(); navToKillerBots(); }, open: () => openPanel('p-cup', 'Tournament', true) };
+function navToKillerBots() { botsCfg.role = 'killer'; setSeg('bots-role', 'killer'); setScene('killer'); openPanel('p-play', 'Play as Killer'); }
+function openCup() { renderCup($('cup-body'), profile, cupCtx); watchCupBoard(() => { if (!$('p-cup').classList.contains('hidden')) renderCup($('cup-body'), profile, cupCtx); renderCupCard(); }); publishCupEntry(profile, settings.name, profile.accent); }
+function renderCupCard() {
+  const el = $('cup-card'); if (!el) return;
+  const st = cupState(); el.classList.toggle('hidden', st === 'gone' || st === 'soon');
+  if (st === 'live' || st === 'final') el.innerHTML = cupCardHTML(profile);
+}
+$('cup-card').addEventListener('click', () => { sound.init(); sound.play('click'); openPanel('p-cup', 'Tournament', true); });
+renderCupCard(); setInterval(renderCupCard, 30000);
+// a board watch in the background keeps the card's rank fresh while the Cup runs
+if (cupOpen()) setTimeout(() => { publishCupEntry(profile, settings.name, profile.accent); watchCupBoard(renderCupCard); setTimeout(() => { if ($('p-cup').classList.contains('hidden')) stopCupBoard(); }, 20000); }, 6000);
 $('season-card').addEventListener('click', () => { sound.init(); sound.play('click'); openPanel('p-pass', 'Progress', true); });
 for (const b of $('mainnav').children) {
   b.addEventListener('mouseenter', () => { sound.init(); sound.play('hover'); if (b.dataset.scene) setScene(b.dataset.scene); });
@@ -453,7 +491,7 @@ for (const b of $('mainnav').children) {
 }
 document.addEventListener('pointerdown', () => sound.init(), { once: true });
 // 1.5.1: menu music. Plays in the menus, the lobby and on the results screen; fades out when a match begins
-setInterval(() => { const g = session && session.game; sound.menuMusic(!g || !!g.endShown, document.documentElement.classList.contains('theme-vi') && settings.viMusic !== false ? 'vitheme' : 'menu'); sound.mapMusic(!!g && !g.endShown && !!session.map && session.map !== 'city'); }, 500); // (1.5.3 Granny's House music; 1.6.0: on every map but the city, louder)
+setInterval(() => { const g = session && session.game; const th = themeOf(settings, profile); sound.menuMusic(!g || !!g.endShown, settings.viMusic !== false && th === 'vi' ? 'vitheme' : settings.viMusic !== false && th === 'xmas' ? 'xmas' : 'menu'); sound.mapMusic(!!g && !g.endShown && !!session.map && session.map !== 'city'); }, 500); // (1.5.3 Granny's House music; 1.6.0: on every map but the city, louder)
 document.addEventListener('keydown', () => sound.init(), { once: true });
 
 function seg(id, onChange) {
@@ -675,7 +713,7 @@ function renderSettings() {
   $('set-name').value = settings.name;
   setSeg('set-quality', settings.quality); $('set-quality-hint').textContent = QHINT[settings.quality] + (gpuName() ? ' · Graphics: ' + gpuName().replace(/^ANGLE \((.*)\)$/, '$1').replace(/Direct3D.*$/, '').slice(0, 70) : '');
   setSeg('set-style', settings.style === 'classic' ? 'classic' : 'realistic'); $('set-style-hint').textContent = SHINT[settings.style === 'classic' ? 'classic' : 'realistic'];
-  $('set-dynres').checked = settings.dynres !== false; $('set-fps').checked = !!settings.showFps;
+  $('set-dynres').checked = settings.dynres !== false; $('set-fps').checked = !!settings.showFps; $('set-mtimer').checked = settings.matchTimer !== false;
   $('set-bright').value = settings.brightness || 1; $('set-bright-v').textContent = Math.round((settings.brightness || 1) * 100) + '%';
   $('set-sens').value = settings.sens; $('set-sens-v').textContent = (+settings.sens).toFixed(2);
   $('set-fov').value = settings.fov; $('set-fov-v').textContent = settings.fov;
@@ -706,9 +744,10 @@ seg('set-style', v => { settings.style = v; saveSettings(); $('set-style-hint').
 seg('set-quality', v => { settings.quality = v; saveSettings(); $('set-quality-hint').textContent = QHINT[v]; stopBG(); makeRenderer(); startBG(); });
 $('set-dynres').addEventListener('change', e => { settings.dynres = e.target.checked; saveSettings(); });
 $('set-fps').addEventListener('change', e => { settings.showFps = e.target.checked; saveSettings(); });
-function renderThemeRows() { const av = viThemeAvail(profile); $('set-vi-row').classList.toggle('hidden', !av); $('set-vimus-row').classList.toggle('hidden', !av); $('set-vi').checked = settings.viTheme !== false; $('set-vimus').checked = settings.viMusic !== false; }
+$('set-mtimer').addEventListener('change', e => { settings.matchTimer = e.target.checked; saveSettings(); });
+function renderThemeRows() { const t = themeOf(settings, profile); $('set-themes').innerHTML = themeCardsHTML(); bindThemeCards($('set-themes')); $('set-vimus-row').classList.toggle('hidden', t === 'none'); $('set-snow-row').classList.toggle('hidden', t !== 'xmas'); $('set-vimus').checked = settings.viMusic !== false; $('set-snow').checked = settings.snow !== false; }
 renderThemeRows();
-$('set-vi').addEventListener('change', e => { settings.viTheme = e.target.checked; saveSettings(); applyViTheme(settings, profile); });
+$('set-snow').addEventListener('change', e => { settings.snow = e.target.checked; saveSettings(); applyTheme(); });
 $('set-vimus').addEventListener('change', e => { settings.viMusic = e.target.checked; saveSettings(); });
 $('set-lb').checked = settings.lb !== false;
 $('set-lb').addEventListener('change', e => { settings.lb = e.target.checked; saveSettings(); if (settings.lb) publishMe(profile, myEntry, true); else unpublishMe(profile); });
@@ -890,11 +929,12 @@ function addonsHTML() {
   const teddy = teddyOut() ? `<div class="ad-card teddy-card veryrare"><span class="teddy-art big"></span><div class="ad-b"><small>Season 2 item · ${esc(SEASON.name)}</small><b>Teddy</b><p>${esc(T.desc)}</p><em class="hint">Yours until the end of this season.</em></div>
       <div class="ad-buy">${tOwn ? `<button class="btn ${myItem() === 'teddy' ? '' : 'primary'}" data-teddyeq>${myItem() === 'teddy' ? 'Carrying it' : 'Carry it'}</button>` : `<span class="ch-price">${price(T.price)}</span><button class="btn primary" data-teddybuy>Buy</button>`}</div></div>` : '';
   const G = ITEMS.gtaps, gOwn = ownsPS();
-  const ps = viThemeHTML() + (!viOpen() ? '' : viPassHTML() + `<div class="ad-card gtaps-card legendary"><span class="gtaps-art big"></span><div class="ad-b"><small>Vice Nights · survivor item</small><b>${esc(G.name)}</b><p>${esc(G.desc)}</p><em class="hint">Yours until the event ends (30 November). Carry it from the survivor Loadout (Item). Also in the GTA VI Pass.</em></div>
+  const ps = (!viOpen() ? '' : viPassHTML() + `<div class="ad-card gtaps-card legendary"><span class="gtaps-art big"></span><div class="ad-b"><small>Vice Nights · survivor item</small><b>${esc(G.name)}</b><p>${esc(G.desc)}</p><em class="hint">Yours until the event ends (30 November). Carry it from the survivor Loadout (Item). Also in the GTA VI Pass.</em></div>
       <div class="ad-buy">${gOwn ? `<button class="btn ${myItem() === 'gtaps' ? '' : 'primary'}" data-pseq>${myItem() === 'gtaps' ? 'Carrying it' : 'Carry it'}</button>` : `<span class="ch-price">${price(G.price)}</span><button class="btn primary" data-psbuy>Buy</button>`}</div></div>`);
   const cg = `<div class="ad-card cg-card legendary"><span class="cg-art big">${icon('card') || ''}</span><div class="ad-b"><small>Game mode · bot matches</small><b>Custom Game</b><p>Your own rules: any number of killers against any number of survivors (up to ${CUSTOM_MAX.k} killers, ${CUSTOM_MAX.s} survivors, ${CUSTOM_MAX.total} in all), the bot killers' and bot teammates' perks and add-ons, and which items the chests may hold.</p></div>
       <div class="ad-buy">${ownsCustom() ? `<button class="btn primary" data-cgplay>Play it</button>` : `<span class="ch-price">${price(CUSTOM_PRICE)}</span><button class="btn primary" data-cgbuy>Buy</button>`}</div></div>`;
-  return `${cg}${ps}${teddy}<div class="ch-row-title">Add-ons · Dead by Daylight style, for your flashlight (and a taser found in a chest). Two slots in the survivor Loadout. <span class="hint">Add-ons idea by Ommm &amp; WolfSpider.</span></div>
+  const themes = `<div class="ch-row-title">Themes · equip one at a time; every theme you own stays yours</div><div class="st-themes">${themeCardsHTML()}</div>`;
+  return `${themes}${cg}${ps}${teddy}<div class="ch-row-title">Add-ons · Dead by Daylight style, for your flashlight (and a taser found in a chest). Two slots in the survivor Loadout. <span class="hint">Add-ons idea by Ommm &amp; WolfSpider.</span></div>
     <div class="ad-grid">${Object.entries(ADDONS).map(card).join('')}</div>`;
 }
 // ---------- codes (1.3.2, back in 1.4.4 with its own main-menu button): secret codes, gift codes, backup codes ----------
@@ -990,7 +1030,7 @@ function bindStore(body) {
   body.querySelectorAll('[data-cgbuy]').forEach(b => b.onclick = buyCustom);
   body.querySelectorAll('[data-cgplay]').forEach(b => b.onclick = () => { closeStore(); navActions['play-survivor'](); botsCfg.gm = 'custom'; $('bots-gm').value = 'custom'; $('bots-gm').dispatchEvent(new Event('change')); });
   body.querySelectorAll('[data-teddybuy]').forEach(b => b.onclick = () => { if (ownsTeddy() || !spend(ITEMS.teddy.price, 'Teddy (' + SEASON.name + ')')) return; profile.teddy = SEASON.id; profile.survivor.item = 'teddy'; saveProfile(); sound.play('escaped'); toast('The Teddy is yours for the rest of ' + SEASON.name + '. Hold it up with RMB.'); renderStore(); });
-  bindViPass(body);
+  bindViPass(body); bindThemeCards(body);
   body.querySelectorAll('[data-psbuy]').forEach(b => b.onclick = () => { if (ownsPS() || !spend(ITEMS.gtaps.price, ITEMS.gtaps.name)) return; profile.gtaps = true; profile.survivor.item = 'gtaps'; saveProfile(); sound.play('escaped'); toast('GTA VI (PlayStation) is yours. Throw it at the killer with RMB.'); renderStore(); });
   body.querySelectorAll('[data-pseq]').forEach(b => b.onclick = () => { profile.survivor.item = myItem() === 'gtaps' ? 'flashlight' : 'gtaps'; saveProfile(); sound.play('click'); renderStore(); });
   body.querySelectorAll('[data-teddyeq]').forEach(b => b.onclick = () => { profile.survivor.item = myItem() === 'teddy' ? 'flashlight' : 'teddy'; saveProfile(); sound.play('click'); renderStore(); });
@@ -1099,6 +1139,13 @@ if (profile.lastVersion !== VERSION) {
   profile.lastVersion = VERSION; saveProfile();
   setTimeout(() => toast('New in v' + VERSION + ': ' + INBOX[0].title + '. Check your Inbox!', 6000), 1500);
 }
+// 1.8.0: the Christmas Cup is announced every time the game starts while it runs (the results once, after it ends);
+// not over a lobby someone is joining from an invite link, or the weekly awards
+function announceCup(n = 0) {
+  if (session || lobby || !$('announce').classList.contains('hidden') || loadingUp() || document.getElementById('boot-loading')?.offsetParent) { if (n < 20) setTimeout(() => announceCup(n + 1), 1500); return; }
+  cupAnnounce(profile, saveProfile, cupCtx);
+}
+setTimeout(announceCup, 1200);
 
 // ---------- bot match ----------
 const botsCfg = { role: 'survivor', team: 3, surv: 4, killer: 'granny', killer2: 'random', diff: 'normal', sdiff: 'normal', map: 'granny', gm: 'classic' };
@@ -1554,6 +1601,17 @@ function onMatchEnd(S, me, sess) {
         : vr.skipped ? `<div class="prog-sum vi-sum">${viBadge(30)}<div><b>Vice Nights</b><span>Easy matches don't count towards the VI badge.</span></div></div>`
         : `<div class="prog-sum vi-sum">${viBadge(30)}<div><b>Vice Nights</b><span>${Math.min(vr.esc, G.esc)}/${G.esc} escapes · ${Math.min(vr.kills, G.kills)}/${G.kills} kills</span></div></div>`);
       if (vr.earned) { sound.play('escaped'); toast('You earned the VI badge!', 6000); }
+    }
+    // 1.8.0: Granny's Christmas Cup: the fastest bot-match win as a killer
+    const cr = cupRecord(profile, S, me, sess);
+    if (cr) {
+      const tr = '<span class="cup-trophy" aria-hidden="true"></span>';
+      $('results-list').insertAdjacentHTML('beforeend', cr.reason
+        ? `<div class="prog-sum cup-sum">${tr}<div><b>Tournament</b><span>${esc(cr.reason)}${cr.best ? ` Your best: ${fmtTime(cr.best.ms)}.` : ''}</span></div></div>`
+        : `<div class="prog-sum cup-sum">${tr}<div><b>${cr.pb ? 'New Tournament record: ' : 'Tournament time: '}${fmtTime(cr.ms)}</b><span>${cr.pb ? 'Your best time so far. It is on the global leaderboard now.' : `Your best is still ${fmtTime(cr.best.ms)}.`} <a href="#" data-opencup>See the board</a></span></div></div>`);
+      const oc = $('results-list').querySelector('[data-opencup]'); if (oc) oc.onclick = e => { e.preventDefault(); sound.play('click'); endSession(); openPanel('p-cup', 'Tournament', true); };
+      if (cr.pb) { sound.play('escaped'); toast(`New Tournament record: ${fmtTime(cr.ms)}!`, 6000); publishCupEntry(profile, settings.name, profile.accent); }
+      try { renderCupCard(); } catch {}
     }
     saveProfile();
     publishMe(profile, myEntry, true); // 1.5.3: the leaderboard
