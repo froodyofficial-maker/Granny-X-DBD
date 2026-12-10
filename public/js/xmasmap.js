@@ -67,7 +67,7 @@ function house(M, C, R, style, scene) {
   F.furn(3.62, 1.6, 0.26, 0.9, 0.95, 'sideboard'); F.put('sideboard', 3.62, 1.6, -Math.PI / 2);
   // what's in the living room
   F.put(scene.living, -2.6, -1.6, R() * 0.6 - 0.3);
-  F.put('wallmsg', -5.8, -1.7, Math.PI / 2, { msg: scene.msg, y: 2.25 }); // above the fireplace
+  F.put('wallmsg', -5.47, -1.7, Math.PI / 2, { msg: scene.msg, y: 2.2 }); // on the chimney breast above the fireplace (its front face is at -5.49)
   F.put('lamp', -3.4, -0.2, 0); F.put('lamp', 1.6, 0.2, 0, { candles: true });
   // outside: porch light + wreath by the front door, lights along the eaves (drawn from M.xhouses), a path to the street
   F.put('wreath', x0 + 10 * 0.15, z1 + 0.22, 0, { door: scene.wreath });

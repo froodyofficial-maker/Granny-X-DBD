@@ -3,6 +3,7 @@
 #   python3 xmas-music.py menu out.wav     -> the menu loop (56 bars of 3/4, ~60 s, loops seamlessly: rendered twice,
 #                                             the second pass is kept so the reverb tail runs into the start)
 #   python3 xmas-music.py promo out.wav    -> the 15 s promo score (cues in PROMO below)
+#   python3 xmas-music.py trailer2 out.wav -> the second trailer (xmastrailer2.json)
 #   python3 xmas-music.py trailer out.wav  -> the trailer score, cut to xmastrailer.json (stingers on the cuts)
 import sys, wave
 import numpy as np
@@ -267,6 +268,121 @@ def trailer(path):
     write(path, x)
     print('trailer', D, 's')
 
+# ---------- trailer 2 (xmastrailer2.json): colder and more unsettling than the first: no comfort, no carol in full ----------
+def braam(d=2.2, root=m('C1')):  # a low brass cluster that opens up and distorts
+    t = tt(d); s = np.zeros(len(t))
+    for n, a in [(root, 1.0), (root + 12, 0.8), (root + 19, 0.5), (root + 13, 0.45), (root + 24, 0.3)]:
+        for dt in (-0.004, 0.004):
+            f = hz(n) * (1 + dt); s += a * (2 * ((t * f + rng.uniform()) % 1) - 1)
+    env = np.minimum(1, t / 0.05) * np.exp(-t * 1.1)
+    cut = 120 + 1800 * np.exp(-t * 2.2)  # the filter closes as it rings
+    out = np.zeros(len(t)); seg = int(0.04 * SR)
+    for i in range(0, len(t), seg): out[i:i + seg] = lp(s[max(0, i - 2000):i + seg], cut[i])[-len(s[i:i + seg]):]
+    return np.tanh(out * env * 2.2) * 0.8
+
+def harmonics(n, d, trem=7.0):  # thin high string harmonics, sul ponticello, trembling
+    t = tt(d); s = np.zeros(len(t))
+    for k, dn in enumerate([0, 1, 6]):
+        f = hz(n + dn) * (1 + rng.uniform(-0.002, 0.002))
+        s += np.sin(2 * np.pi * f * t + np.sin(2 * np.pi * 5.5 * t) * 0.6) * (0.6 + 0.4 * np.sin(2 * np.pi * (trem + k * 0.7) * t))
+    s += bp(rng.standard_normal(len(t)), hz(n) * 0.9, hz(n) * 1.3) * 0.25
+    return s * np.minimum(1, t / 1.2) * np.minimum(1, (d - t) / 0.6) / 3
+
+def whisper(d=1.4):  # breathy formant noise: something says something
+    t = tt(d); w = rng.standard_normal(len(t)); out = np.zeros(len(t)); seg = int(0.06 * SR)
+    for i in range(0, len(t), seg):
+        f1 = rng.uniform(500, 900); f2 = rng.uniform(1300, 2600)
+        out[i:i + seg] = (bp(w[i:i + seg + 600], f1, f1 * 1.3) + 0.7 * bp(w[i:i + seg + 600], f2, f2 * 1.25))[: len(out[i:i + seg])]
+    amp = np.clip(np.sin(np.pi * t / d), 0, 1) * (0.5 + 0.5 * (np.sin(2 * np.pi * 3.1 * t) > -0.2))
+    return lp(out * amp, 5000) * 0.6
+
+def reverse(x, d=None):  # a sound played backwards, swelling into the cut
+    return np.flip(x)
+
+def tapestop(n, d=2.4):  # the music box winding down: pitch sinks
+    t = tt(d); f = hz(n) * np.exp(-t * 0.55); ph = 2 * np.pi * np.cumsum(f) / SR
+    s = np.sin(ph) + 0.35 * np.sin(2 * ph + 0.3) + 0.2 * np.sin(5.4 * ph)
+    return s * np.exp(-t * 1.3) * np.minimum(1, t / 0.002)
+
+def shepard(d, up=True):  # endless rise: octave-spaced sines glide up under a bell-shaped spectrum
+    t = tt(d); s = np.zeros(len(t)); oct_per_s = 0.35
+    for k in range(8):
+        pos = (k + (t * oct_per_s if up else -t * oct_per_s)) % 8
+        f = 40 * 2 ** pos; a = np.exp(-((pos - 4) ** 2) / 3.0)
+        s += np.sin(2 * np.pi * np.cumsum(f) / SR) * a
+    return s / 4 * np.minimum(1, t / 1.5)
+
+def metal(d=1.6):  # a struck chain / anvil: inharmonic partials
+    t = tt(d); s = np.zeros(len(t))
+    for r in [1, 2.76, 5.4, 8.93, 13.3]:
+        f = 310 * r * rng.uniform(0.97, 1.03); s += np.sin(2 * np.pi * f * t) * np.exp(-t * (2 + r * 1.2)) / r ** 0.5
+    return s * np.minimum(1, t / 0.001) * 0.6
+
+def trailer2(path):
+    import json
+    E = json.load(open(__file__.rsplit('/', 1)[0] + '/xmastrailer2.json')); D = E['dur']; M = Mix(D + 0.5); SH = E['shots']
+    first = lambda f: next(s['t0'] for s in SH if f(s))
+    big = first(lambda s: s.get('sting') == 'big'); kil = first(lambda s: s.get('sting') == 'braam')
+    words = first(lambda s: s['kind'] == 'words'); tour = first(lambda s: s['kind'] == 'words' and s.get('sub2'))
+    xm = first(lambda s: s['kind'] == 'ui' and s.get('img') == 'x_settings.png'); quiet = first(lambda s: s['kind'] == 'black' and s['t0'] > xm)
+    title = first(lambda s: s['kind'] == 'title')
+    # act 1 (0 - big): wind, a sub drone a tritone apart, harmonics that won't resolve, the music box playing the carol wrong
+    M.add(0, wind(big + 0.6), 0, 0.12, 0.2)
+    M.add(0, drone(m('F1'), big + 0.2, 4.0), 0, 0.34, 0.3); M.add(2.0, drone(m('B1'), big - 1.8, 4.0), 0.1, 0.24, 0.3)
+    M.add(1.0, harmonics(m('E6'), 9.0), -0.4, 0.13, 0.7); M.add(8.0, harmonics(m('F6'), big - 8.0), 0.4, 0.15, 0.7)
+    t = 2.0; k = 0
+    while t < 12.0:  # each repeat flatter and slower, a note goes missing
+        nm, b, ln = OST[k % 4]
+        if not (k > 6 and k % 5 == 3):
+            M.add(t, musicbox(m(nm + '5') + (0 if k % 8 < 4 else -1), 2.6, det=-0.008 - 0.0025 * (k // 4)), -0.25, 0.3, 0.6)
+        t += BEAT * (1.3 + 0.07 * k); k += 1
+    M.add(12.0, tapestop(m('G5'), 2.8), -0.25, 0.32, 0.6)
+    for w0 in (4.3, 9.1, 14.2, 19.0): M.add(w0, whisper(rng.uniform(0.9, 1.6)), rng.uniform(-0.8, 0.8), 0.16, 0.6)
+    t = 8.0
+    while t < big - 0.15:  # the heart: slow, then racing
+        p = (t - 8.0) / (big - 8.0); M.add(t, heart(), 0, 0.4 + 0.35 * p, 0.1); t += 1.0 - 0.62 * p
+    M.add(14.0, shepard(big - 14.0), 0, 0.2, 0.4)
+    M.add(big - 1.6, reverse(boom(1.6, 80, 30)), 0, 0.5, 0.2)
+    # stingers on the cuts
+    for s in SH:
+        t0, st = s['t0'], s.get('sting')
+        if st == 'mid': M.add(t0, boom(2.4, 70, 30), 0, 1.0, 0.3); M.add(t0, screech(1.8, m('C5')), 0.2, 0.8, 0.5)
+        elif st == 'small': M.add(t0, thud(1.0), 0, 0.85, 0.25); M.add(t0, metal(1.2), rng.uniform(-0.6, 0.6), 0.22, 0.6); M.add(t0, screech(0.6, m(rng.choice(['D5', 'G#4', 'C#5']))), rng.uniform(-0.5, 0.5), 0.4, 0.5)
+        elif st == 'big': M.add(t0, boom(3.4, 90, 24), 0, 1.0, 0.35); M.add(t0, screech(2.6, m('C5')), 0, 0.95, 0.6); M.add(t0, screech(2.2, m('F#5')), 0.3, 0.6, 0.6)
+        elif st == 'braam': M.add(t0, braam(1.6, m(['C1', 'C#1', 'C1', 'D1', 'C#1'][int(t0 * 7) % 5])), 0, 0.9, 0.3); M.add(t0, metal(1.4), rng.uniform(-0.5, 0.5), 0.3, 0.6)
+        elif st == 'boom': M.add(t0, boom(3.2, 80, 26), 0, 1.0, 0.35); M.add(t0, braam(2.6, m('C1')), 0, 0.8, 0.4)
+        elif st == 'thud': M.add(t0, thud(1.4), 0, 0.8, 0.3); M.add(t0, metal(1.0), 0.3, 0.15, 0.6)
+        elif st == 'tick': M.add(t0, thud(0.6), 0, 0.55, 0.2); M.add(t0, tick(0.09, 2800), rng.uniform(-0.4, 0.4), 0.4, 0.3)
+    # act 2: the killers: a pulse under the braams, harmonics a semitone apart
+    t = kil
+    while t < words: M.add(t, thud(0.45), 0, 0.32, 0.1); t += 0.3
+    M.add(kil, drone(m('C1'), words - kil + 0.5, 0.4), 0, 0.35, 0.3); M.add(kil, harmonics(m('C6'), words - kil + 0.4, 9), 0, 0.12, 0.7)
+    # act 3: the tournament: a clock that speeds up, low pulses, the music box hiding in the reverb, a rise to the end
+    t = tour; k = 0
+    while t < quiet - 0.2:
+        p = (t - tour) / (quiet - tour); M.add(t, tick(0.09, 3200 if k % 2 == 0 else 2400), 0.35 if k % 2 else -0.35, 0.22, 0.2); t += 0.5 - 0.28 * p; k += 1
+    t = tour
+    while t < quiet - 0.2: M.add(t, heart(), 0, 0.42, 0.1); t += 0.75
+    M.add(tour, drone(m('F1'), quiet - tour, 1.0), 0, 0.32, 0.3); M.add(tour + 2.0, harmonics(m('B5'), quiet - tour - 2.0), 0.3, 0.12, 0.7)
+    for b in range(int((quiet - tour) / BAR)):
+        t0 = tour + b * BAR
+        for i, (nm, bt, ln) in enumerate(OST): M.add(t0 + bt * BEAT, musicbox(m(nm + '4') + 12 * (b % 2), 1.8, det=-0.01), 0.45, 0.12, 0.9)
+    M.add(tour, shepard(quiet - tour), 0, 0.22, 0.4)
+    M.add(quiet - 1.4, reverse(screech(1.4, m('C5'))), 0, 0.5, 0.3)
+    # the title: the biggest hit, a choir in a minor cluster, one last broken phrase of the box
+    M.add(title, boom(4.0, 90, 24), 0, 1.0, 0.35); M.add(title, braam(3.5, m('C1')), 0, 0.9, 0.4); M.add(title, screech(1.4, m('F#5')), 0, 0.35, 0.6)
+    M.add(title, choir([m('C3'), m('G3'), m('C#4'), m('Eb4')], D - title, 0.05, 0.9), 0, 0.7, 0.6)
+    M.add(title, harmonics(m('C6'), D - title), 0, 0.12, 0.7)
+    for i, (nm, bt, ln) in enumerate(OST): M.add(title + 1.4 + bt * BEAT * 1.6, musicbox(m(nm + '5') - (1 if i == 3 else 0), 3.0, det=-0.012), -0.2, 0.3, 0.6)
+    M.add(title + 1.4 + 4 * BEAT * 1.6, tapestop(m('G5'), 2.4), -0.2, 0.25, 0.6)
+    x = finish(M, 0.93, 3.2)
+    # dead silence in the black gaps (only a tail of reverb)
+    for a0, b0 in [(big + 0.6, kil - 0.01), (quiet, title - 0.01)]:
+        a, b = int(a0 * SR), int(b0 * SR); f = int(0.12 * SR); x[a:a + f] *= np.linspace(1, 0.04, f)[:, None]; x[a + f:b] *= 0.04
+    fo = int(1.4 * SR); n = int(D * SR); x = x[:n]; x[-fo:] *= np.linspace(1, 0, fo)[:, None]
+    write(path, x)
+    print('trailer2', D, 's')
+
 # ---------- the 15 s promo ----------
 def promo(path):
     D = 15.0; M = Mix(D + 0.2)
@@ -322,4 +438,4 @@ def write(path, x):
     with wave.open(path, 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(d.tobytes())
 
 if __name__ == '__main__':
-    {'menu': menu, 'promo': promo, 'trailer': trailer}[sys.argv[1]](sys.argv[2])
+    {'menu': menu, 'promo': promo, 'trailer': trailer, 'trailer2': trailer2}[sys.argv[1]](sys.argv[2])

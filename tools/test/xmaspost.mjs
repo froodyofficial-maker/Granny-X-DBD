@@ -6,7 +6,7 @@ const ROOT = '/home/user/granny-x-dbd', [kind = 'devlog', out = 'post.png'] = pr
 const css = `
 @font-face { font-family: Rye; src: url(/tools/test/fonts/rye-400.woff2); }
 @font-face { font-family: Bebas; src: url(/public/fonts/bebas-neue.woff2); }
-* { box-sizing: border-box; margin: 0; } body { width: ${kind === 'yt' ? 1280 : 2560}px; height: ${kind === 'header' ? 640 : kind === 'yt' ? 720 : 1440}px; overflow: hidden; background: #050812; font-family: Bebas, 'Barlow Condensed', Impact, sans-serif; color: #fff; position: relative; }
+* { box-sizing: border-box; margin: 0; } body { width: ${kind.startsWith('yt') ? 1280 : 2560}px; height: ${kind === 'header' ? 640 : kind.startsWith('yt') ? 720 : 1440}px; overflow: hidden; background: #050812; font-family: Bebas, 'Barlow Condensed', Impact, sans-serif; color: #fff; position: relative; }
 .bg { position: absolute; inset: 0; background-size: cover; background-position: right center; }
 .shade { position: absolute; inset: 0; }
 .logos { display: flex; align-items: center; gap: .3em; } .logos img { display: block; filter: drop-shadow(0 0 18px rgba(150,190,255,.55)); } .logos .x { font-family: Rye; color: #ff4b45; }
@@ -56,8 +56,18 @@ const yt = `
   <div style="display:inline-block;margin-top:26px;font-size:66px;letter-spacing:.04em;padding:.06em .4em 0;background:#b3141a;box-shadow:0 8px 24px rgba(0,0,0,.7);transform:rotate(-2deg)">${trophy}FASTEST WINS</div>
 </div>
 ${snow(1280, 720, 140)}`;
-const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${kind === 'header' ? header : kind === 'yt' ? yt : devlog}</body></html>`;
+
+// the second channel's thumbnail: an in-engine close-up (BG=path under the repo root), the map's name, almost nothing else
+const yt2 = `
+<div class="bg" style="background-image:url(${process.env.BG || '/public/img/lsx/nosferatu.jpg'});background-size:cover;background-position:${process.env.BGPOS || '70% 40%'};filter:contrast(1.15) saturate(1.05)"></div>
+<div class="shade" style="background:linear-gradient(90deg,rgba(3,2,6,.94) 0%,rgba(3,2,6,.75) 36%,rgba(3,2,6,0) 60%),radial-gradient(ellipse at 70% 45%,rgba(0,0,0,0) 30%,rgba(0,0,0,.55) 100%)"></div>
+<div style="position:absolute;left:52px;top:0;height:720px;display:flex;flex-direction:column;justify-content:center;width:700px">
+  <div style="align-self:flex-start;font-size:54px;letter-spacing:.12em;padding:.06em .4em 0;background:#b3141a;box-shadow:0 8px 24px rgba(0,0,0,.7);transform:rotate(-2deg)">NEW MAP</div>
+  <div style="font-size:196px;line-height:.84;margin-top:26px;letter-spacing:.01em;color:#f3f1ee;-webkit-text-stroke:3px #3a0505;paint-order:stroke fill;text-shadow:0 8px 0 #5c0a0a,0 0 40px rgba(180,20,20,.55),0 12px 30px rgba(0,0,0,.95)">MISTLETOE<br>LANE</div>
+</div>
+${snow(1280, 720, 110)}`;
+const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${kind === 'header' ? header : kind === 'yt' ? yt : kind === 'yt2' ? yt2 : devlog}</body></html>`;
 const srv = http.createServer(async (q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/p.html') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end(html); } try { const b = await readFile(join(ROOT, u)); r.writeHead(200, { 'content-type': { '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' }[extname(u)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
-const br = await chromium.launch(); const pg = await br.newPage({ viewport: kind === 'header' ? { width: 2560, height: 640 } : kind === 'yt' ? { width: 1280, height: 720 } : { width: 2560, height: 1440 } });
+const br = await chromium.launch(); const pg = await br.newPage({ viewport: kind === 'header' ? { width: 2560, height: 640 } : kind.startsWith('yt') ? { width: 1280, height: 720 } : { width: 2560, height: 1440 } });
 await pg.goto(`http://localhost:${srv.address().port}/p.html`); await pg.evaluate(() => document.fonts.ready); await pg.waitForTimeout(600);
 await pg.screenshot({ path: out }); await br.close(); srv.close(); console.log('wrote', out);

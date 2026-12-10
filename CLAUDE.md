@@ -568,6 +568,18 @@ the menu), `onlinestart.mjs` (host + client start a match through the local brok
   in-engine shots `SET=1|2 FPS= STEP= Q= node xmaspromo.mjs outDir f0 f1` (`__cine` camera; each run is a new random map, so
   render a whole shot in one run); UI stills from ui180.mjs (VW/VH); compositor `ENG1= ENG2= UI= node xmascut.mjs outDir`
   (blends between rendered frames); music `python3 xmas-music.py trailer out.wav`; then ffmpeg (H.264 + AAC, 1080p24).
+- Trailer 2 (for the owner's second YouTube channel; owner: different shots, true 1080p, much more unsettling music, **less text on
+  screen**: the first "looked generic"): xmastrailer2.json (`style: 2`: grain, 2.39 letterbox, no captions on shots), shots
+  `SET=3` (set pieces: wreath, fireplace + stockings, wall message, bodies under the tree, organs, reindeer, pile, presents,
+  Granny walking up the street; `shot()` turns the camera round each piece until two ray casts say the view is clear),
+  `SET=4 K=<killer>` (one killer under a street lamp, low push-in), `HUD=1 ROLE=killer K=grandpa` (a real in-match frame with
+  the Tournament timer), all with `VW=1920 VH=1080 Q=high` (the script pins the pixel ratio to 1: dynamic resolution had
+  dropped the first trailer to 1152x648). Compositor: `CUT=xmastrailer2.json ENG3= ENG_<killer>= UI= node xmascut.mjs out`.
+  Music `python3 xmas-music.py trailer2 out.wav` (braams, harmonics, whispers, Shepard rise, the music box winding down).
+  Thumbnail 2: `BG=/tools/test/art/x180/thumb2bg.jpg node xmaspost.mjs yt2 out.png` (Angeline close-up, NEW MAP / MISTLETOE LANE).
+- Generator auras showed as gold outlines in the first trailer's shots (the camera is a survivor's): trailer-2 runs mark the
+  generators done. The wall message ("HO HO HO", "NAUGHTY"...) was hidden behind the chimney breast: now on its front
+  (xmasmap.js x -5.47, 1.3 m wide). The 1.8.0 builds handed over still have it hidden: it ships with the next build.
 
 ## Where things stand / next steps
 - **1.7.0 is shipped, latest = the fourth build** (pushed to `main` and `claude/beautiful-keller-gvarx6`): exe zip (unpackDirName

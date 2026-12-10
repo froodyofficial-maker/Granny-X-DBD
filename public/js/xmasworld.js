@@ -675,7 +675,7 @@ export function buildXmas(W, M, quality, R0) {
         if (!v.candles) { const lp = p(0, H - 0.75, 0); light(lp.x, lp.y, lp.z, 0xffc888, 2.2, 6.5, R() < 0.3 ? 'flicker' : 'warm'); }
         break;
       }
-      case 'wallmsg': case 'garagemsg': msgs.push({ p: p(0, v.y || 2.1, 0), yaw: F.yaw(0), i: Math.max(0, MSGS.indexOf(v.msg)), w: v.k === 'garagemsg' ? 3.6 : 1.55 }); break;
+      case 'wallmsg': case 'garagemsg': msgs.push({ p: p(0, v.y || 2.1, 0), yaw: F.yaw(0), i: Math.max(0, MSGS.indexOf(v.msg)), w: v.k === 'garagemsg' ? 3.6 : 1.3 }); break;
       case 'wreath': {
         const q = M4(...p(0, 2.62, 0.02).toArray(), 0, F.yaw(0), 0);
         const g = new THREE.TorusGeometry(0.24, 0.07, 6, 18); B.add('needles', g, q, col(0x2a4a2a));
