@@ -12,7 +12,8 @@ three.js r160, plain ES modules in `public/js/`, bundled with esbuild into singl
 - **Killers: Granny, Grandpa (his own killer since 1.1, no longer an outfit), Slendrina, Angeline (1.3), Nosferatu (1.4.3) and Slendrina's Father (`father`, 1.5.0, playable from Season 2 = 1 Dec 2026).**
 - **Survivors: only Mara, Eli, June and Tomás.**
 - **Maps: Granny's House (`granny`), Granny's Old House (`granny1`), Slendrina: The Forest (`forest`, 1.4.3, at the
-  owner's request, from the owner's copy of the game) and Midnight City (`city`, 1.5.0, City Mode only).** No other maps unless the owner asks.
+  owner's request, from the owner's copy of the game), Midnight City (`city`, 1.5.0, City Mode only) and Mistletoe Lane
+  (`xmas`, 1.8.0, the owner's Christmas neighbourhood).** No other maps unless the owner asks.
 - Removed for good (don't bring back): ghost traps, all lore, Testing Area, the old intro banner / trailer gate.
   (Sidekicks, the Progress screen, ranks and levelling were removed in 1.0 but the owner asked for them back in 1.4:
   they are in again, in the 1.4 form described below.)
@@ -541,6 +542,24 @@ granny_map.glb has 7 zero-length images (Button, ShotgunAmmo, Slingshot, Teddy, 
 props render untextured (white). New checks in tools/test: `diag.mjs <killer> <map> <quality>` (load time, longest frame
 stalls, texture/program counts), `ctxloss.mjs` (lose + restore the context mid-match), `lsover.mjs` (loading screen over
 the menu), `onlinestart.mjs` (host + client start a match through the local broker; run `node broker.mjs` first).
+
+## 1.8.0 (the Christmas update, 10 Dec 2026; VERSION '1.8.0', INBOX gdbd180)
+- **Tournament** (cup.js `CUP`, id 'xmas26', 10 Dec .. 12 Dec 23:59 UTC, shown until 7 Jan): global board (net.js cup topics) of the
+  shortest bot match WON as killer, any killer/mode (not sandbox/custom, min 20 s); prize "Discord profile effect of your choice,
+  worth under $8", Discord members only (owner's wording). Announced at startup (`#cup-ann`). Never call it "Christmas Cup".
+- Christmas theme (xmas.js): themes are a list (`themes`); on first 1.8.0 start every player is switched to the Christmas theme,
+  owned themes stay owned. Ghostbusters x Granny theme is planned by the owner: NOT now.
+- Match timer: `settings.matchTimer` (on by default), `#mtimer` top right (game.js updateHUD), gold "Tournament run" during the cup.
+- **Mistletoe Lane** (`xmas`): xmasmap.js (layout + collision: `frame()`, `house()` 10x7 m two rooms, templates, `orient` = houses
+  face each other across the streets, `grid` no jitter, `gateXs` gates at street ends, `extra`: street lamps, parked cars),
+  xmasworld.js (draws it all into one Batch = one mesh per material: roofs, rooms, the dead via models.js `corpseParts` + POSES,
+  blood painted into vertices, set pieces, lit houses beyond the fence; proxy roofs = `W.glb`), mapctx.js (makeCtx, no import cycle).
+  Blood: `bloodTex('wet'|'snow')` procedural atlases (thickness field -> colour, normal map for wet); `placeDecals` keeps floor
+  decals inside their room, outside decals away from houses, table decals on the cloth. Tests: xmaslook.mjs, xmasdiag.mjs
+  (raycast names `x:<key>`), xmasbuild.mjs, bloodtex.mjs. simtest xmas: 0 stalls. Map vote picture img/maps/xmas.jpg not made yet.
+- Art: appicon-page.js (new icon), discord-page.js (GCU server icon, Rye font in tools/test/fonts), lsxmas-page.js, hatfit-page.js.
+- Builds: exe unpackDirName GrannyxDBD-1.8.0, Game Jolt web zip. **APK not built** (keystore + freddy.glb not in this container):
+  next APK versionCode 37+. Still to do: Game Jolt banner, devlog image, 15 s promo + thumbnail.
 
 ## Where things stand / next steps
 - **1.7.0 is shipped, latest = the fourth build** (pushed to `main` and `claude/beautiful-keller-gvarx6`): exe zip (unpackDirName
