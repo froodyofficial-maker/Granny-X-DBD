@@ -3,6 +3,7 @@
 #   python3 xmas-music.py menu out.wav     -> the menu loop (56 bars of 3/4, ~60 s, loops seamlessly: rendered twice,
 #                                             the second pass is kept so the reverb tail runs into the start)
 #   python3 xmas-music.py promo out.wav    -> the 15 s promo score (cues in PROMO below)
+#   python3 xmas-music.py trailer out.wav  -> the trailer score, cut to xmastrailer.json (stingers on the cuts)
 import sys, wave
 import numpy as np
 from scipy.signal import butter, lfilter, fftconvolve
@@ -163,6 +164,109 @@ def menu(path):
     write(path, x)
     print('menu loop', round(L, 2), 's')
 
+# ---------- the trailer score (cut list in xmastrailer.json): dark, eerie, a stinger on every cut ----------
+def drone(n, d, att=2.0):  # a low bowed cluster that slowly beats against itself
+    t = tt(d); s = np.zeros(len(t))
+    for k, dt in enumerate([-0.004, 0.0, 0.0035]):
+        f = hz(n) * (1 + dt); ph = 2 * np.pi * np.cumsum(f * (1 + 0.003 * np.sin(2 * np.pi * (0.13 + k * 0.05) * t))) / SR
+        s += sum(np.sin(j * ph) / j for j in range(1, 9))
+    e = np.minimum(1, t / att) * np.minimum(1, (d - t) / 1.0)
+    return lp(s, 500) * e / 3
+
+def screech(d=1.6, n=m('C#5')):  # high detuned string cluster, a scrape: the startle
+    t = tt(d); s = np.zeros(len(t))
+    for k in range(7):
+        f = hz(n + rng.choice([-1, 0, 1, 6])) * (1 + rng.uniform(-0.012, 0.012)); vib = 1 + 0.012 * np.sin(2 * np.pi * rng.uniform(6, 9) * t)
+        s += 2 * ((np.cumsum(f * vib) / SR) % 1) - 1
+    s = bp(s, 900, 5200) + hp(rng.standard_normal(len(t)), 3000) * 0.5 * np.exp(-t * 9)
+    return s * np.minimum(1, t / 0.006) * np.exp(-t * 2.4) / 4
+
+def thud(d=1.4):  # a deep, dry hit
+    t = tt(d); f = 34 + 50 * np.exp(-t * 18)
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 3.2) + lp(rng.standard_normal(len(t)), 220) * np.exp(-t * 25) * 0.8
+    return np.tanh(s * 1.6)
+
+def heart(d=0.6):
+    t = tt(d); s = np.zeros(len(t))
+    for o, a in [(0, 1.0), (0.16, 0.7)]:
+        i = int(o * SR); u = t[: len(t) - i]; s[i:] += np.sin(2 * np.pi * (42 + 30 * np.exp(-u * 30)) * u) * np.exp(-u * 14) * a
+    return s
+
+def tick(d=0.09, f=3200):
+    t = tt(d); return (bp(rng.standard_normal(len(t)), f * 0.7, f * 1.4) * 0.7 + np.sin(2 * np.pi * f * 0.5 * t) * 0.3) * np.exp(-t * 70)
+
+def riser(d):
+    t = tt(d); w = rng.standard_normal(len(t)); out = np.zeros(len(t)); seg = int(0.05 * SR)
+    for i in range(0, len(t), seg):  # the band rises
+        p = i / len(t); out[i:i + seg] = bp(w[i:i + seg + 400], 300 + 4000 * p ** 2, 900 + 9000 * p ** 2)[: len(out[i:i + seg])]
+    return out * (t / d) ** 2.2
+
+def trailer(path):
+    import json
+    E = json.load(open(__file__.rsplit('/', 1)[0] + '/xmastrailer.json')); D = E['dur']; M = Mix(D + 0.5)
+    cut = {s['t0']: s.get('sting') for s in E['shots']}
+    T = lambda i: E['shots'][i]['t0']
+    big = next(s['t0'] for s in E['shots'] if s.get('sting') == 'big'); reveal = next(s['t0'] for s in E['shots'] if s.get('sting') == 'boom')
+    tour = next(s['t0'] for s in E['shots'] if s['kind'] == 'tcard'); xm = next(s['t0'] for s in E['shots'] if s['kind'] == 'ui' and s['img'] == 'x_menu.png')
+    title = next(s['t0'] for s in E['shots'] if s['kind'] == 'title'); quiet = next(s['t0'] for s in E['shots'] if s['kind'] == 'black' and s['t0'] > xm)
+    # act 1 (0 - big): wind, a low tritone drone, the music box alone, out of tune and slowing
+    M.add(0, wind(big + 0.4), 0, 0.09, 0.2)
+    M.add(0, drone(m('G1'), big, 3.0), 0, 0.3, 0.3); M.add(4.0, drone(m('C#2'), big - 4.0, 3.0), 0.1, 0.18, 0.3)
+    t = 1.3; k = 0
+    while t < 15.0:
+        nm, b, ln = OST[k % 4]; M.add(t, musicbox(m(nm + '5') + (0 if k % 8 < 4 else -1), 2.4, det=-0.006 - 0.001 * (k // 4)), -0.2, 0.28, 0.55)
+        t += BEAT * (1.25 + 0.04 * k); k += 1
+    # the heart from the carolers on, faster toward the end of the act
+    t = 7.7
+    while t < big - 0.3:
+        p = (t - 7.7) / (big - 7.7); M.add(t, heart(), 0, 0.38 + 0.3 * p, 0.1); t += 0.95 - 0.5 * p
+    M.add(15.4, choir([m('G3'), m('Ab3'), m('D4')], big - 15.4, 2.0, 0.6), 0, 0.26, 0.6)
+    M.add(big - 2.2, riser(2.2), 0, 0.35, 0.3)
+    # stingers on the cuts
+    for t0, st in cut.items():
+        if st == 'mid': M.add(t0, boom(2.4, 70, 30), 0, 1.0, 0.3); M.add(t0, screech(1.8, m('C#5')), 0.2, 0.75, 0.5)
+        elif st == 'small': M.add(t0, thud(1.1), 0, 0.8, 0.25); M.add(t0, screech(0.7, m(rng.choice(['D5', 'G#4', 'C#5']))), rng.uniform(-0.5, 0.5), 0.42, 0.5)
+        elif st == 'big': M.add(t0, boom(3.4, 90, 26), 0, 1.0, 0.35); M.add(t0, screech(2.6, m('C#5')), 0, 0.9, 0.6); M.add(t0, screech(2.2, m('G5')), 0.3, 0.5, 0.6)
+        elif st == 'thud': M.add(t0, thud(1.4), 0, 0.75, 0.3)
+        elif st == 'tick': M.add(t0, thud(0.6), 0, 0.5, 0.2); M.add(t0, bell(m(rng.choice(['G5', 'Bb5', 'D6'])), 1.5, 1.6), rng.uniform(-0.4, 0.4), 0.18, 0.5)
+    # act 2: the reveal: the carol returns on the music box with bells, a cello under it
+    for b in range(int((tour - reveal) / BAR) + 1):
+        t0 = reveal + b * BAR
+        for i, (nm, bt, ln) in enumerate(OST):
+            M.add(t0 + bt * BEAT, musicbox(m(nm + '5'), 2.2), -0.2, 0.42); M.add(t0 + bt * BEAT, bell(m(['D5', 'C5', 'D5', 'Bb4'][i]), 2.0, 1.8), 0.3, 0.16)
+        M.add(t0, cello(m(BASS[b % 12]), BAR + 0.3, 0.2), 0, 0.2, 0.25)
+    M.add(reveal, choir([m('G3'), m('D4'), m('Bb4')], tour - reveal + 0.5, 0.6, 0.8), 0, 0.35, 0.6)
+    # act 3: the tournament: a clock, a low pulse, the drone again; it tightens
+    t = tour; k = 0
+    while t < xm:
+        M.add(t, tick(0.09, 3200 if k % 2 == 0 else 2500), 0.35 if k % 2 else -0.35, 0.2, 0.2); t += 0.5 - 0.12 * (t - tour) / (xm - tour); k += 1
+    t = tour
+    while t < xm: M.add(t, thud(0.5), 0, 0.22, 0.1); t += 1.0
+    M.add(tour, drone(m('G1'), xm - tour, 1.0), 0, 0.28, 0.3); M.add(tour, cello(m('D3'), xm - tour, 1.5), 0, 0.12, 0.4)
+    M.add(xm - 1.2, riser(1.2), 0, 0.25, 0.3)
+    # act 4: Christmas: the carol in full, sleigh bells, then a gap
+    for b in range(int((quiet - xm) / BAR) + 1):
+        t0 = xm + b * BAR
+        for i, (nm, bt, ln) in enumerate(OST):
+            M.add(t0 + bt * BEAT, musicbox(m(nm + '5')), -0.2, 0.45); M.add(t0 + bt * BEAT, bell(m(['G5', 'F5', 'G5', 'D5'][i]) + 12, 1.6, 1.2), -0.4, 0.12)
+        for kk in range(6): M.add(t0 + kk * BEAT * 0.5, sleigh(k=1 if kk % 2 == 0 else 0.6), 0.5, 0.09, 0.2)
+        M.add(t0, cello(m(BASS[(b + 4) % 12]), BAR + 0.2, 0.2), 0, 0.18, 0.25)
+    # the title: boom, choir, every bell
+    M.add(quiet + 0.2, musicbox(m('C#6'), 1.2, det=-0.01), 0.3, 0.3, 0.6)
+    M.add(title, boom(3.6, 80, 30), 0, 1.0, 0.35); M.add(title, screech(1.2, m('G5')), 0, 0.3, 0.6)
+    M.add(title, choir([m('G3'), m('D4'), m('G4'), m('Bb4'), m('D5')], D - title, 0.05, 1.2), 0, 0.85, 0.6)
+    for n, pn in [('G5', -0.3), ('Bb5', 0.2), ('D6', -0.1), ('G6', 0.35)]: M.add(title + rng.uniform(0, 0.02), bell(m(n), 3.6, 2.0), pn, 0.22, 0.5)
+    for kk in range(10): M.add(title + kk * BEAT * 0.5, sleigh(0.3, 1.2), 0.5, 0.12 * (1 - kk / 11), 0.3)
+    M.add(title + 0.9, musicbox(m('Bb5'), 2.5), -0.2, 0.3); M.add(title + 0.9 + BEAT, musicbox(m('A5'), 2.5), -0.2, 0.25)
+    M.add(title + 0.9 + BEAT * 1.5, musicbox(m('Bb5'), 2.5), -0.2, 0.25); M.add(title + 0.9 + BEAT * 2, musicbox(m('G5'), 3.0), -0.2, 0.3)
+    x = finish(M, 0.93, 2.8)
+    # dead silence in the two black gaps (the big hit rings into the first only through its reverb, cut short)
+    for a0, b0 in [(big + 0.55, reveal - 0.01), (quiet, title - 0.01)]:
+        a, b = int(a0 * SR), int(b0 * SR); f = int(0.12 * SR); x[a:a + f] *= np.linspace(1, 0.05, f)[:, None]; x[a + f:b] *= 0.05
+    fo = int(1.2 * SR); n = int(D * SR); x = x[:n]; x[-fo:] *= np.linspace(1, 0, fo)[:, None]
+    write(path, x)
+    print('trailer', D, 's')
+
 # ---------- the 15 s promo ----------
 def promo(path):
     D = 15.0; M = Mix(D + 0.2)
@@ -218,4 +322,4 @@ def write(path, x):
     with wave.open(path, 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(d.tobytes())
 
 if __name__ == '__main__':
-    {'menu': menu, 'promo': promo}[sys.argv[1]](sys.argv[2])
+    {'menu': menu, 'promo': promo, 'trailer': trailer}[sys.argv[1]](sys.argv[2])

@@ -559,7 +559,15 @@ the menu), `onlinestart.mjs` (host + client start a match through the local brok
   (raycast names `x:<key>`), xmasbuild.mjs, bloodtex.mjs. simtest xmas: 0 stalls. Map vote picture img/maps/xmas.jpg not made yet.
 - Art: appicon-page.js (new icon), discord-page.js (GCU server icon, Rye font in tools/test/fonts), lsxmas-page.js, hatfit-page.js.
 - Builds: exe unpackDirName GrannyxDBD-1.8.0, Game Jolt web zip. **APK not built** (keystore + freddy.glb not in this container):
-  next APK versionCode 37+. Still to do: Game Jolt banner, devlog image, 15 s promo + thumbnail.
+  next APK versionCode 37+. The Android tools install with `apt-get update` first (without it apt can't find the packages).
+- Promo art (tools/test/xmaspost.mjs <header|devlog|yt|...>): Game Jolt header **2560x640** (content inside x 480-2080, the owner said
+  the first one "does not fit"; a 2000x500 copy with convert), devlog 2560x1440, Game Jolt thumbnail, YouTube thumbnail 1280x720
+  (Bebas "TOURNAMENT" in a gold gradient; the owner didn't like Rye there).
+- Trailer (~44 s, owner: "any length as long as all the content is there", eerie music with stings on the cuts): cut list
+  tools/test/xmastrailer.json (shots: black / eng / tcard / ui / timer / prize / lsx / title, with captions and stings);
+  in-engine shots `SET=1|2 FPS= STEP= Q= node xmaspromo.mjs outDir f0 f1` (`__cine` camera; each run is a new random map, so
+  render a whole shot in one run); UI stills from ui180.mjs (VW/VH); compositor `ENG1= ENG2= UI= node xmascut.mjs outDir`
+  (blends between rendered frames); music `python3 xmas-music.py trailer out.wav`; then ffmpeg (H.264 + AAC, 1080p24).
 
 ## Where things stand / next steps
 - **1.7.0 is shipped, latest = the fourth build** (pushed to `main` and `claude/beautiful-keller-gvarx6`): exe zip (unpackDirName

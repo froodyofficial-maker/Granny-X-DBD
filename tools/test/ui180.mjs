@@ -9,7 +9,7 @@ const ROOT = '/home/user/granny-x-dbd', OUT = process.argv[2] || '.';
 const NOW = +(process.env.NOW || Date.UTC(2026, 11, 10, 16));
 const srv = http.createServer(async (q, r) => { let u = decodeURIComponent(q.url.split('?')[0]); try { const b = await readFile(join(ROOT, u)); r.writeHead(200, { 'content-type': { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' }[extname(u)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
 const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-const ctx = await br.newContext({ viewport: { width: 1280, height: 720 } });
+const ctx = await br.newContext({ viewport: { width: +(process.env.VW || 1280), height: +(process.env.VH || 720) } });
 await ctx.addInitScript(([now]) => {
   window.__now = now; window.__nbMqtt = ['ws://localhost:8883']; window.__nbNoRTC = true;
   if (!localStorage.getItem('gdbd_profile')) {
