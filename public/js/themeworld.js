@@ -221,7 +221,7 @@ export function buildThemeExtras(W, M, quality, R) {
   }
   if (W.fx.bulbs.length) {
     const sets = palette.map(() => []);
-    W.fx.bulbs.forEach(([x, y, z, k], i) => sets[(k + i) % palette.length].push([x, y, z, i]));
+    W.fx.bulbs.forEach(([x, y, z, k], i) => sets[(((k + i) % palette.length) + palette.length) % palette.length].push([x, y, z, i]));
     W.fx.bulbSets = sets.map((list, c) => {
       const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(palette[c]).multiplyScalar(3), toneMapped: false });
       const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), m, Math.max(1, list.length));
