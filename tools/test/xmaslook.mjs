@@ -29,7 +29,7 @@ const shots = await pg.evaluate(async (ONLY) => {
   out.push(shoot(0, 40, 62, 0, 0, 0)); out.push(shoot(34, 4, 34, 0, 3, 0));
   // Mistletoe Lane: inside every house (from the front door, from the dining room), the town tree, the set pieces
   const M = s.sim.M || g.M, info = { houses: (M.xhouses || []).length, draws: 0 };
-  for (const h of (M.xhouses || []).slice(0, +(window.__NH || 3))) {
+  for (const h of (M.xhouses || []).slice(0, +(window.__NH || 2))) {
     const r0 = h.rooms[0], r1 = h.rooms[h.rooms.length - 1], c0 = [(r0.x0 + r0.x1) / 2, (r0.z0 + r0.z1) / 2], c1 = [(r1.x0 + r1.x1) / 2, (r1.z0 + r1.z1) / 2];
     if (h.door) out.push(shoot(h.door[0] + (h.door[0] - c0[0]) * 0.15, 1.7, h.door[1] + (h.door[1] - c0[1]) * 0.15, c0[0], 1.0, c0[1]));
     out.push(shoot(c0[0] + (c0[0] - c1[0]) * 0.35, 1.8, c0[1] + (c0[1] - c1[1]) * 0.35, c1[0], 0.8, c1[1]));
