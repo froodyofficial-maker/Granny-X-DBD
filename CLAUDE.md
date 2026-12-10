@@ -543,11 +543,19 @@ stalls, texture/program counts), `ctxloss.mjs` (lose + restore the context mid-m
 the menu), `onlinestart.mjs` (host + client start a match through the local broker; run `node broker.mjs` first).
 
 ## Where things stand / next steps
-- **1.7.0 is shipped** (pushed to `main` and `claude/beautiful-keller-gvarx6`; exe zip (unpackDirName GrannyxDBD-1.7.0), APK VC 33 / VN 1.7.0
-  (grannyxdbd-1.3.jks), Game Jolt web zip and devlog banner handed to the owner).
+- **1.7.0 is shipped, latest = the fourth build** (pushed to `main` and `claude/beautiful-keller-gvarx6`): exe zip (unpackDirName
+  GrannyxDBD-1.7.0-d), APK VC 36 / VN 1.7.0 (grannyxdbd-1.3.jks), Game Jolt web zip; devlog banner handed over earlier.
+  **Next APK: versionCode 37 or higher.** Next exe: a new unpackDirName (e.g. GrannyxDBD-<new version>).
+- **Before building in a new session, ask the owner to upload again** (none of these are in the repo; cloud containers don't keep them):
+  - `grannyxdbd-1.3.jks` + its password file (APK signing; never ask for the password in chat, read it with `KS_PASS=$(cat <file>)`).
+    Without this key the APK won't install over the old one.
+  - `freddy.glb` (the Freddy Fazbear model, Sketchfab Standard licence, gitignored): put it in public/models/ before `node tools/build.mjs`,
+    or Freddy shows as plain Granny in the exe/APK.
+  - The plain Ember / Freddy codes are not kept anywhere: only their hashes are in config.js. New codes = new hashes appended + a rebuild.
+- tools/test/node_modules -> `$(npm root -g)` symlink and `cd tools && npm install` (+ tools/electron npm install) have to be redone in a new container.
 - Open from 1.7.0: the executions were checked in a cramped spot by the house walls (moritest uses the killer spawn); worth a look in the
-  open and on upper floors. Custom Game is bot-matches only (online lobbies would need the counts synced). freddy.glb lives only in this session's checkout
-  (gitignored): a new session needs the owner's file again.
+  open and on upper floors. Custom Game is bot-matches only (online lobbies would need the counts synced). The stutter fixes were only
+  checked in SwiftShader: ask the owner for an F9 Performance test table if it still stutters on their RTX 4070.
 - Open from 1.6.0:
   - **Freddy Fazbear skin** still shows plain Granny: freddy.glb is not in the repo (gitignored, Sketchfab Standard licence) and the owner
     hasn't uploaded it yet. Ask for the file (or an old GrannyDBD.html that still has `#nb-freddy-glb`), drop it in public/models/, rebuild.
