@@ -558,8 +558,11 @@ the menu), `onlinestart.mjs` (host + client start a match through the local brok
   decals inside their room, outside decals away from houses, table decals on the cloth. Tests: xmaslook.mjs, xmasdiag.mjs
   (raycast names `x:<key>`), xmasbuild.mjs, bloodtex.mjs. simtest xmas: 0 stalls. Map vote picture img/maps/xmas.jpg not made yet.
 - Art: appicon-page.js (new icon), discord-page.js (GCU server icon, Rye font in tools/test/fonts), lsxmas-page.js, hatfit-page.js.
-- Builds: exe unpackDirName GrannyxDBD-1.8.0, Game Jolt web zip. **APK not built** (keystore + freddy.glb not in this container):
-  next APK versionCode 37+. The Android tools install with `apt-get update` first (without it apt can't find the packages).
+- Builds: exe unpackDirName GrannyxDBD-1.8.0, Game Jolt web zip. **APK 1.8.0 = versionCode 37**, built 11 Dec without the owner's
+  grannyxdbd-1.3.jks (not uploaded): signed with a NEW key `grannyxdbd-1.8.jks` (+ password file), both handed to the owner as a
+  zip, not in the repo. It doesn't install over older APKs (players back up, uninstall, reinstall, restore). If the owner sends
+  grannyxdbd-1.3.jks, re-sign the next APK with it; whichever key ships, keep using that one. No freddy.glb either: Freddy = Granny.
+  This APK already has the wall-message fix the exe/web zip lack. Next APK versionCode 38+. The Android tools install with `apt-get update` first (without it apt can't find the packages).
 - Promo art (tools/test/xmaspost.mjs <header|devlog|yt|...>): Game Jolt header **2560x640** (content inside x 480-2080, the owner said
   the first one "does not fit"; a 2000x500 copy with convert), devlog 2560x1440, Game Jolt thumbnail, YouTube thumbnail 1280x720
   (Bebas "TOURNAMENT" in a gold gradient; the owner didn't like Rye there).
