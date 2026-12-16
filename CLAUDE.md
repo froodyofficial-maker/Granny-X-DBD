@@ -584,6 +584,13 @@ the menu), `onlinestart.mjs` (host + client start a match through the local brok
   generators done. The wall message ("HO HO HO", "NAUGHTY"...) was hidden behind the chimney breast: now on its front
   (xmasmap.js x -5.47, 1.3 m wide). The 1.8.0 builds handed over still have it hidden: it ships with the next build.
 
+## After 1.8.0 (Dec 2026)
+- People called the game "AI slop"; the owner took Granny x DBD down on Game Jolt as "under maintenance" until a polish update
+  (planned 1.9.0: real survivor models, victim_car.glb on Mistletoe Lane, one consistent art style, shorter text, Nightbound leftovers out).
+- Plain Game Jolt art: `tools/test/gjpost.mjs thumb|header|devlog out.png` (BG=/tools/test/art/..., ZOOM/FX/FY crop, DARK, TEXT/SUB):
+  a real in-engine frame, a film grade drawn in the page (tone curve, split tone, bloom, haze, snow in 3 depths, vignette, grain),
+  the official logos and at most one line. No gold gradients or slogans.
+
 ## Where things stand / next steps
 - **1.7.0 is shipped, latest = the fourth build** (pushed to `main` and `claude/beautiful-keller-gvarx6`): exe zip (unpackDirName
   GrannyxDBD-1.7.0-d), APK VC 36 / VN 1.7.0 (grannyxdbd-1.3.jks), Game Jolt web zip; devlog banner handed over earlier.
