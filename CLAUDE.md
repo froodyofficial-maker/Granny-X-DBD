@@ -589,7 +589,10 @@ the menu), `onlinestart.mjs` (host + client start a match through the local brok
   (planned 1.9.0: real survivor models, victim_car.glb on Mistletoe Lane, one consistent art style, shorter text, Nightbound leftovers out).
 - Plain Game Jolt art: `tools/test/gjpost.mjs thumb|header|devlog out.png` (BG=/tools/test/art/..., ZOOM/FX/FY crop, DARK, TEXT/SUB):
   a real in-engine frame, a film grade drawn in the page (tone curve, split tone, bloom, haze, snow in 3 depths, vignette, grain),
-  the official logos and at most one line. No gold gradients or slogans.
+  the official logos and at most one line. No gold gradients or slogans. `SNOW=1` adds falling snow (off by default: the owner
+  wants the art NOT Christmassy). Key art (owner: "more AAA"): `FRAMES=3 OUTDIR=art/key PAGE=keyart-page.js node render-devlog.mjs`
+  = the six killers in front of Granny's House (bare bulb over Granny + its cone, red door light, moon rims, low mist), raw renders
+  0 thumb 1920x1080 / 1 header 2560x640 / 2 devlog 2560x1440; convert to png and feed them to gjpost.mjs as BG.
 
 ## Where things stand / next steps
 - **1.7.0 is shipped, latest = the fourth build** (pushed to `main` and `claude/beautiful-keller-gvarx6`): exe zip (unpackDirName

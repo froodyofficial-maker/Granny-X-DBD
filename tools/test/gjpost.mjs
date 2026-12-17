@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { join, extname } from 'node:path';
 const ROOT = '/home/user/granny-x-dbd', [kind = 'thumb', out = 'gj.png'] = process.argv.slice(2);
 const W = kind === 'thumb' ? 1920 : 2560, H = kind === 'thumb' ? 1080 : kind === 'header' ? 640 : 1440;
-const BG = process.env.BG, ZOOM = +(process.env.ZOOM || 1), FX = +(process.env.FX || .5), FY = +(process.env.FY || .5), DARK = +(process.env.DARK || 1), TEXT = process.env.TEXT || '', SUB = process.env.SUB || '';
+const BG = process.env.BG, ZOOM = +(process.env.ZOOM || 1), FX = +(process.env.FX || .5), FY = +(process.env.FY || .5), DARK = +(process.env.DARK || 1), SNOW = !!process.env.SNOW, TEXT = process.env.TEXT || '', SUB = process.env.SUB || '';
 const logos = h => `<div class="logos"><img src="/public/img/granny-logo.png" style="height:${h}px"><span class="x">×</span><img src="/public/img/dbd-logo.png" style="height:${Math.round(h * 0.78)}px"></div>`;
 const body = {
   // logos bottom left over the frame, nothing else
@@ -12,7 +12,7 @@ const body = {
     <div style="position:absolute;left:80px;bottom:70px">${logos(150)}</div>`,
   // the logos inside the safe zone (x 480-2080), left of the subject
   header: `<canvas id="cv" width="${W}" height="${H}"></canvas><div class="sh" style="background:linear-gradient(90deg,rgba(0,0,0,0) 10%,rgba(0,0,0,.55) 25%,rgba(0,0,0,.55) 40%,rgba(0,0,0,0) 52%)"></div>
-    <div style="position:absolute;left:560px;top:0;height:640px;display:flex;align-items:center">${logos(150)}</div>`,
+    <div style="position:absolute;left:520px;top:0;height:640px;display:flex;align-items:center">${logos(118)}</div>`,
   // a notice: logos, one line, one small line
   devlog: `<canvas id="cv" width="${W}" height="${H}"></canvas><div class="sh" style="background:linear-gradient(90deg,rgba(0,0,0,.8) 0%,rgba(0,0,0,.35) 55%,rgba(0,0,0,0) 80%)"></div>
     <div style="position:absolute;left:150px;top:0;height:1440px;display:flex;flex-direction:column;justify-content:center">${logos(170)}
@@ -32,7 +32,7 @@ await pg.goto(`http://localhost:${srv.address().port}/p.html`); await pg.evaluat
 
 // key-art grade, drawn in the page: cover-crop + zoom on (FX, FY), filmic contrast, cool shadows / warm highlights,
 // bloom from the lights, haze near the ground, falling snow in three depths (near flakes out of focus), vignette, grain
-await pg.evaluate(async ({ BG, W, H, ZOOM, FX, FY, DARK }) => {
+await pg.evaluate(async ({ BG, W, H, ZOOM, FX, FY, DARK, SNOW }) => {
   const img = new Image(); img.src = BG; await img.decode();
   const cv = document.getElementById('cv'), c = cv.getContext('2d');
   const s = Math.max(W / img.width, H / img.height) * ZOOM, dw = img.width * s, dh = img.height * s;
@@ -59,7 +59,7 @@ await pg.evaluate(async ({ BG, W, H, ZOOM, FX, FY, DARK }) => {
   // snow: far (sharp, tiny), mid, near (big, out of focus)
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const U = W / 1920;
-  for (const [n, r0, r1, blur, a] of [[700, .8, 1.6, 0, .55], [180, 2, 3.5, 1.2, .7], [26, 9, 20, 7, .45]]) {
+  if (SNOW) for (const [n, r0, r1, blur, a] of [[700, .8, 1.6, 0, .55], [180, 2, 3.5, 1.2, .7], [26, 9, 20, 7, .45]]) {
     c.save(); c.filter = blur ? `blur(${blur * U}px)` : 'none';
     for (let k = 0; k < n; k++) { const x = rnd() * W, y = rnd() * H, r = (r0 + rnd() * (r1 - r0)) * U;
       c.globalAlpha = a * (.4 + .6 * rnd()); c.fillStyle = '#eef3ff'; c.beginPath(); c.ellipse(x, y, r, r * 1.15, 0, 0, 7); c.fill(); }
@@ -72,5 +72,5 @@ await pg.evaluate(async ({ BG, W, H, ZOOM, FX, FY, DARK }) => {
   const gn = c.getImageData(0, 0, W, H), g = gn.data;
   for (let i = 0; i < g.length; i += 4) { const n = (rnd() - .5) * 14; g[i] += n; g[i + 1] += n; g[i + 2] += n; }
   c.putImageData(gn, 0, 0);
-}, { BG, W, H, ZOOM, FX, FY, DARK });
+}, { BG, W, H, ZOOM, FX, FY, DARK, SNOW });
 await pg.waitForTimeout(300); await pg.screenshot({ path: out }); console.log('wrote', out); await br.close(); srv.close();
