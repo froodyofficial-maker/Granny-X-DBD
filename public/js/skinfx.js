@@ -47,6 +47,7 @@ function frames(R) {
     head: { cy: 0.14, top: 0.25, r: 0.15, front: 0.15, back: -0.13, eyeY: 0.17, eyeX: 0.05 },
     body: { cy: 0.5, top: 0.8, w: 0.2, d: 0.13, front: 0.13, back: -0.13, neck: 0.8, ground: -1.23, hip: -0.05 },
   };
+  if (R.human) { const h = R.T.head; return { head: { ...h }, body: { cy: 0.3, top: 0.5, w: 0.175, d: 0.125, front: 0.135, back: -0.125, neck: 0.5, ground: -1.0, hip: 0 } }; } // (1.9.0: the human models)
   const hb = boxOf(R.j.head), sb = boxOf(R.j.spine);
   // faces measured from the model code (antlers, hat brims and long hair would skew a bounding box)
   const FACE = {
@@ -318,7 +319,7 @@ const HAND = {
 
 // ---------- whole-body effects (materials) ----------
 function bodyMeshes(R) { return R.meshes.filter(m => !m.userData.fx); }
-function ownMaterial(m) { if (!m.userData.ownMat) { m.material = m.material.clone(); m.userData.ownMat = true; m.userData.baseMat = null; } return m.material; }
+function ownMaterial(m) { if (!m.userData.ownMat) { const m0 = m.material; m.material = m0.clone(); m.material.onBeforeCompile = m0.onBeforeCompile; m.material.customProgramCacheKey = m0.customProgramCacheKey; m.userData.ownMat = true; m.userData.baseMat = null; } return m.material; }
 const BODYFX = {
   embers(R, o) { const cr = CRACKS(); for (const m of bodyMeshes(R)) { const mt = ownMaterial(m); if (!mt.color) continue; mt.color.multiplyScalar(0.28); if ('emissive' in mt) { mt.emissive = new THREE.Color(o.color ?? 0xff5a10); mt.emissiveMap = cr; mt.emissiveIntensity = 2.2; mt.needsUpdate = true; R.fxMats.push(mt); } } R.fxPulse = 'embers'; },
   ghost(R, o) { for (const m of bodyMeshes(R)) { const mt = ownMaterial(m); if (!mt.color) continue; mt.color.lerp(new THREE.Color(o.color ?? 0x9ad8ff), 0.6); mt.transparent = true; mt.opacity = o.op ?? 0.5; mt.depthWrite = false; if ('emissive' in mt) { mt.emissive = new THREE.Color(o.color ?? 0x3a8aff); mt.emissiveIntensity = 0.7; R.fxMats.push(mt); } mt.needsUpdate = true; } R.fxPulse = 'ghost'; },
@@ -335,8 +336,11 @@ export function applySkinFx(R, sk) {
   R.fxMats = []; R.fxFlames = []; R.fxSpin = []; R.fxBlink = [];
   R.root.updateMatrixWorld(true);
   const F = frames(R);
+  // 1.9.0: on the real human models only the pieces that hold up next to them; the boxy ones (cloak, plates, vests, masks) are gone
+  const HUMAN_OK = R.human && { ghost: 1, toolbelt: 1 };
   for (const entry of sk.fx) {
     const [kind, o = {}] = Array.isArray(entry) ? entry : [entry];
+    if (HUMAN_OK && !HUMAN_OK[kind]) continue;
     let part = null, at = null;
     if (HEAD[kind]) { part = HEAD[kind](F.head, o); at = 'head'; }
     else if (BODY[kind]) { part = BODY[kind](F.body, o); at = 'spine'; }

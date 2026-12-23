@@ -44,7 +44,7 @@ export function applyXmasTheme(on) {
   if (!on) { if (old) old.remove(); return; }
   if (!menu || old) return;
   const sky = document.createElement('div'); sky.id = 'xm-sky'; sky.setAttribute('aria-hidden', 'true');
-  sky.innerHTML = `<div class="xm-glow"></div><div class="xm-moon"></div><div class="xm-snow s1"></div><div class="xm-snow s2"></div><div class="xm-snow s3"></div>${hills()}${lights()}`;
+  sky.innerHTML = `<div class="xm-glow"></div><div class="xm-snow s1"></div><div class="xm-snow s2"></div><div class="xm-snow s3"></div>${lights()}`;
   menu.insertBefore(sky, menu.firstChild);
 }
 // a sagging wire with bulbs along the top of the screen (SVG, scales with the width)

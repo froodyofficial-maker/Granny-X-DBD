@@ -1,4 +1,5 @@
 // 3D main-menu scene: survivors around a campfire in Granny's yard, the killer waiting in red fog.
+import { HUMANS } from './human.js';
 import { loadScene, cloneScene } from './sceneGlb.js';
 const HOUSE = { x: 8, z: -24 };
 import * as THREE from 'three';
@@ -52,12 +53,15 @@ export class MenuScene {
       const l = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.9, 8), i % 2 ? logM : charM);
       l.position.set(0, 0.14, 0); l.rotation.set(Math.PI / 2 - 0.35, i * Math.PI / 2 + 0.3, 0); scene.add(l);
     }
-    // sitting logs
-    const seatLogs = [[-0.5, 2.2, 0.35], [2.2, -0.6, 1.9]];
+    // sitting logs (1.9.0: knotted, not perfect tubes; pale sawn ends)
+    const seatGeo = new THREE.CylinderGeometry(0.27, 0.3, 2.6, 28, 14), seatM = mat(0x9c8468, { map: 'bark', rough: 0.95 });
+    { const P = seatGeo.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), r = Math.hypot(x, z); if (r < 0.05) continue; const k = 1 + Math.sin(a * 3 + y * 1.7) * 0.05 + Math.sin(a * 9 + y * 4) * 0.018 + Math.sin(y * 3.1 + a) * 0.03; P.setX(i, x * k); P.setZ(i, z * k); } seatGeo.computeVertexNormals(); }
+    const seatLogs = [[-1.17, -1.5, 0.663], [2.7, -1.75, 2.0]]; // (1.9.0: on the far side of the fire: they face it, and you)
     for (const [x, z, ry] of seatLogs) {
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 2.6, 12), logM);
-      l.position.set(x, 0.26, z); l.rotation.set(0, ry, Math.PI / 2); l.castShadow = true; l.receiveShadow = true; scene.add(l);
+      const l = new THREE.Mesh(seatGeo, seatM);
+      l.position.set(x, 0.19, z); l.scale.setScalar(0.82); l.rotation.set(0, ry, Math.PI / 2); l.castShadow = true; l.receiveShadow = true; scene.add(l);
     }
+    { const f = new THREE.DirectionalLight(0x8fa6d8, 0.9); f.position.set(-3, 4, 9); scene.add(f); } // (moonlight from behind the camera: nobody is a black cut-out)
     this.fireLight = new THREE.PointLight(0xff8a3a, 30, 22, 1.5);
     this.fireLight.position.set(0, 0.9, 0);
     if (quality === 'high') { this.fireLight.castShadow = true; this.fireLight.shadow.mapSize.set(512, 512); }
@@ -107,10 +111,10 @@ export class MenuScene {
 
     // survivors around the fire
     this.seats = [
-      { x: 1.65, z: -0.55, face: true },   // front-right (featured)
-      { x: -0.3, z: 1.65, face: true },
-      { x: -1.6, z: 1.05, face: true },
-      { x: 2.15, z: 1.0, stand: true },
+      { x: 1.35, z: -0.7, stand: true, yaw: 0.1 },   // the one you picked: right of the fire, turned to you
+      { x: -0.72, z: -1.8, face: true },
+      { x: -1.6, z: -1.14, face: true },
+      { x: -2.05, z: 0.25, stand: true },
     ];
     this.survRigs = [];
     this.setSurvivor('mara');
@@ -149,7 +153,7 @@ export class MenuScene {
     }
     const killer = !!KILLERS[char];
     const rig = killer ? makeKiller(char, skinOf(char, skin)) : makeSurvivor(SURVIVORS[char] || SURVIVORS.mara, skinOf(char, skin));
-    rig.root.position.copy(SHOW); rig.root.rotation.y = 0.35;
+    rig.root.position.copy(SHOW); rig.root.rotation.y = 0.35; if (HUMANS[char] && !rig.human) rig.root.visible = false;
     rig.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.scene.add(rig.root);
     this.showRig = rig; this.showKiller = killer;
@@ -166,6 +170,7 @@ export class MenuScene {
   }
 
   setSurvivor(char, skin = 'default') {
+    this.survChar = char; this.survSkin = skin;
     for (const r of this.survRigs) this.scene.remove(r.root);
     this.survRigs = [];
     const order = [char, ...['mara', 'eli', 'june', 'tomas'].filter(c => c !== char)];
@@ -173,8 +178,8 @@ export class MenuScene {
       const seat = this.seats[i]; if (!seat) return;
       const rig = makeSurvivor(SURVIVORS[c], i === 0 ? skinOf(c, skin) : {});
       rig.root.position.set(seat.x, 0, seat.z);
-      rig.root.rotation.y = Math.atan2(-seat.x, -seat.z) + (seat.stand ? 0.3 : 0);
-      rig.stand = seat.stand; rig.featured = i === 0;
+      rig.root.rotation.y = seat.yaw ?? Math.atan2(-seat.x, -seat.z) + (seat.stand ? 0.3 : 0);
+      rig.stand = seat.stand; rig.featured = i === 0; if (HUMANS[c] && !rig.human) rig.root.visible = false; // (1.9.0: nobody is there until their real model has loaded)
       rig.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
       this.scene.add(rig.root);
       this.survRigs.push(rig);
@@ -318,10 +323,10 @@ export class MenuScene {
     this.showKey.intensity += ((showing ? 70 : 0) - this.showKey.intensity) * lk;
     this.showRim.intensity += ((showing ? 26 : 0) - this.showRim.intensity) * lk;
     this.showFill.intensity += ((showing ? 7 : 0) - this.showFill.intensity) * lk;
-    if (this.showRig) { animate(this.showRig, { anim: this.showKiller ? 'idle' : 'idle', speed: 0, t, injured: false }, dt); this.showRig.root.rotation.y = 0.35 + (this.showYaw || 0); }
+    if (this.showRig) { animate(this.showRig, { anim: this.showKiller ? 'idle' : 'idle', speed: 0, t, injured: false, calm: true }, dt); this.showRig.root.rotation.y = 0.35 + (this.showYaw || 0); }
     if (this.showPet) this.showPet.pose(t);
     // characters
-    for (const r of this.survRigs) animate(r, { anim: r.stand ? 'idle' : 'sit', speed: 0, t, injured: false }, dt);
+    for (const r of this.survRigs) animate(r, { anim: r.stand ? 'idle' : 'sit', speed: 0, t, injured: false, calm: true }, dt);
     animate(this.killerRig, { anim: 'menace', speed: 0, t }, dt);
     if (this.lanternLight) { const p = new THREE.Vector3(); this.killerRig.j.handL.getWorldPosition(p); this.lanternLight.position.copy(p); this.lanternLight.intensity = 7 + Math.sin(t * 9) * 1.2; }
     this.redLight.intensity = 42 + Math.sin(t * 2.1) * 8;

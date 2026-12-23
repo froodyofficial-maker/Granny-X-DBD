@@ -15,6 +15,7 @@ import { loadForeman, onForemanReady, loadBatman } from './foremanGlb.js';
 import { loadChucky, onChuckyReady, chuckyReady } from './chuckyGlb.js';
 import { loadTed } from './sidekicks.js';
 import { loadRealism, realismReady } from './realism.js';
+import { HUMANS, loadHuman, humanReady } from './human.js';
 import { loadSlappy, slappyReady } from './slappyGlb.js';
 import { loadStatic } from './glbModels.js';
 import { loadScene, sceneReady } from './sceneGlb.js';
@@ -256,6 +257,10 @@ function loadFreddy() {
   return loadRealism('freddy').then(m => { if (!m) return; forgetArt('granny'); if (menu && menu.killerChar === 'granny') menu.setKiller('granny', menu.killerSkin); try { if (!$('store').classList.contains('hidden')) { if (menu) menu.showFor = null; renderStore(); } } catch {} });
 }
 if (ownsFreddy()) setTimeout(loadFreddy, 1500);
+// 1.9.0: the human survivors (human.js); the picked one first
+{ const again = c => { forgetArt(c); if (menu && menu.survChar) menu.setSurvivor(menu.survChar, menu.survSkin); if (menu && menu.showFor) menu.showFor = null; try { if (!$('store').classList.contains('hidden')) renderStore(); } catch {} };
+  const first = HUMANS[profile.survivor.char] ? profile.survivor.char : 'mara';
+  loadHuman(first).then(() => { again(first); for (const c of ['mara', 'eli', 'june', 'tomas']) if (c !== first) loadHuman(c).then(() => again(c)); }); }
 loadGranny().then(m => { if (m) { forgetArt('granny'); if (menu && menu.killerChar === 'granny') menu.setKiller('granny', menu.killerSkin); } });
 loadGrandpa().then(m => { if (m) { forgetArt('grandpa'); if (menu && menu.killerChar === 'grandpa') menu.setKiller('grandpa', menu.killerSkin); } });
 loadSlendrina().then(m => { if (m) { forgetArt('slendrina'); if (menu && menu.killerChar === 'slendrina') menu.setKiller('slendrina', menu.killerSkin); } });
@@ -267,11 +272,14 @@ if (PLAY_K.includes('father')) loadFather().then(m => { if (m) { forgetArt('fath
 const spiderOk = () => !!window.__nbSpiderLoaded;
 loadSpiderMom().then(m => { window.__nbSpiderLoaded = !!m; }); loadChild();
 async function waitForModels(need) {
+  const hs = ['mara', 'eli', 'june', 'tomas'].filter(c => !humanReady(c)); // 1.9.0
+  if (hs.length) { loading(true, 'Waking the survivors…'); await Promise.race([Promise.all(hs.map(loadHuman)), new Promise(r => setTimeout(r, 30000))]); }
   // killers wearing an outfit with its own model (1.4.4)
   if (need && need.glbs && need.glbs.includes('freddy') && !realismReady('freddy')) { loading(true, 'Someone brought a friend from the pizzeria…'); await Promise.race([loadRealism('freddy'), new Promise(r => setTimeout(r, 25000))]); }
   const glbs = (need && need.glbs || []).filter(n => n !== 'freddy' && !skinModelReady(n));
   if (glbs.length) { loading(true, glbs.includes('victim_car') ? 'Parking the cars…' : glbs.includes('slenderman') ? 'Something tall is standing in the trees…' : 'Granny is getting changed…'); await Promise.race([Promise.all(glbs.map(loadSkinModel)), new Promise(r => setTimeout(r, 25000))]); }
   if (need && need.spider && !realismReady('spiderman')) { loading(true, 'Spider-Man is swinging in…'); await Promise.race([loadRealism('spiderman'), new Promise(r => setTimeout(r, 25000))]); }
+  if (need && need.map === 'xmas') { loading(true, 'Mistletoe Lane is very quiet tonight…'); await Promise.race([Promise.all([...['civ1', 'civ2', 'civ3', 'civ4'].map(loadHuman), loadSkinModel('victim_car')]), new Promise(r => setTimeout(r, 25000))]); } // 1.9.0
   // the Granny's House scenery (a big model) must be in before any match can use the map
   // (1.4.4: only the scenery of the map being played; the others keep loading in the background)
   const SCN = { granny: 'granny_map', granny1: 'granny1_map', forest: 'forest_map' }, scenes = need && need.map ? [SCN[need.map]].filter(Boolean) : Object.values(SCN);
@@ -301,7 +309,7 @@ function renderShowcase() {
   const lv = levelOf((profile.prog || {}).xp || 0), rk = rankOf(((profile.prog || {}).ranks || {})[menuMode === 'killer' ? 'killer' : 'survivor'] || 0);
   const tl = titleOf();
   $('profile').style.setProperty('--acc', profile.accent || '#efe6d6');
-  $('profile').innerHTML = `<div class="pn">${avatarHTML(36)}<span class="pname">${esc(settings.name)}</span>${viHas(profile) ? viBadge(22) : ''}</div>${tl ? `<div class="ptitle">${esc(tl)}</div>` : ''}<div class="pe">${icon('ember')}${Math.round(st.embers).toLocaleString()}</div><div class="ps">${levelEmblem(lv.lvl, 20, { label: false })} Level ${lv.lvl} · ${rankBadge(rk, 16)} ${esc(rk.name)} ${menuMode === 'killer' ? 'killer' : 'survivor'}</div><div class="ps">${st.matches} matches · ${st.escapes} escapes · ${st.kills} kills</div>`;
+  $('profile').innerHTML = `<div class="pn">${avatarHTML(36)}<span class="pname">${esc(settings.name)}</span>${viHas(profile) ? viBadge(22) : ''}</div>${tl ? `<div class="ptitle">${esc(tl)}</div>` : ''}<div class="pe">${icon('ember')}${Math.round(st.embers).toLocaleString()}</div><div class="ps">${levelEmblem(lv.lvl, 20, { label: false })} Level ${lv.lvl} · ${rankBadge(rk, 16)} ${esc(rk.name)} ${menuMode === 'killer' ? 'killer' : 'survivor'}</div>`;
 }
 
 // ---------- side panel ----------
@@ -427,7 +435,7 @@ function viThemeHTML() {
 function bindViPass(root) {
   root.querySelectorAll('[data-vithemebuy]').forEach(b => b.onclick = () => {
     if (ownsViTheme(profile) || !viOpen() || !spend(VI.themePrice, 'GTA VI Theme')) return;
-    (profile.themes ||= {}).vi = true; setTheme(settings, 'vi'); saveSettings(); saveProfile(); sound.play('escaped'); applyTheme(); renderThemeRows();
+    (profile.themes ||= {}).vi = true; setTheme(settings, 'vi'); saveSettings(); saveProfile(); sound.play('reward'); applyTheme(); renderThemeRows();
     toast('The GTA VI theme is yours for good. Switch it in Settings.', 5000); try { renderStore(); } catch {}
   });
   root.querySelectorAll('[data-vithemeon]').forEach(b => b.onclick = () => equipTheme(themeOf(settings, profile) === 'vi' ? 'xmas' : 'vi'));
@@ -437,7 +445,7 @@ function bindViPass(root) {
     const v = viOf(profile), now = Date.now();
     v.pass = now; v.got ||= nowMs(); profile.gtaps = true; profile.survivor.item = 'gtaps'; (profile.themes ||= {}).vi = true;
     addColl(profile, 'monster'); addColl(profile, 'gtacase');
-    saveProfile(); publishMe(profile, myEntry, true); sound.play('escaped');
+    saveProfile(); publishMe(profile, myEntry, true); sound.play('reward');
     toast('GTA VI Pass: the PlayStation item, the VI badge and two GTA VI collectables are yours!', 6000);
     try { renderViPanel(); } catch {} try { renderViCard(); } catch {} try { if (!$('store').classList.contains('hidden')) renderStore(); } catch {} try { renderShowcase(); } catch {}
   });
@@ -549,11 +557,11 @@ function bindLevel(container, role, char, rerender) {
   });
   container.querySelectorAll('[data-train]').forEach(b => b.onclick = () => {
     const L = charLv(C.xp); if (L.max || !spend(CHAR_LEVEL.train(L.lvl), `${charName0(char)} level ${L.lvl + 1}`)) return;
-    trainOne(profile, char); saveProfile(); sound.play('escaped'); toast(`${charName0(char)} reached level ${L.lvl + 1}: a stat point to spend`); rerender();
+    trainOne(profile, char); saveProfile(); sound.play('reward'); toast(`${charName0(char)} reached level ${L.lvl + 1}: a stat point to spend`); rerender();
   });
   container.querySelectorAll('[data-token]').forEach(b => b.onclick = () => {
     if (!(profile.lvTokens > 0) || !trainOne(profile, char)) return;
-    profile.lvTokens--; saveProfile(); sound.play('escaped'); toast(`${charName0(char)} reached level ${charLv(C.xp).lvl}`); rerender();
+    profile.lvTokens--; saveProfile(); sound.play('reward'); toast(`${charName0(char)} reached level ${charLv(C.xp).lvl}`); rerender();
   });
   container.querySelectorAll('[data-respec]').forEach(b => b.onclick = () => { C.st = {}; saveProfile(); sound.play('click'); rerender(); });
 }
@@ -653,7 +661,7 @@ function renderLoadout(container, role, compact, onChange) {
       const c = b.dataset.lvup, L = POWER_LV[c], cur = myReach(c);
       if (cur >= L.max) return;
       if (!spend(L.cost, `${L.power} +${L.step}m`)) return;
-      profile.levels[c] = cur + L.step; saveProfile(); sound.play('escaped'); toast(`${L.power} now reaches ${cur + L.step}m`); rerender();
+      profile.levels[c] = cur + L.step; saveProfile(); sound.play('reward'); toast(`${L.power} now reaches ${cur + L.step}m`); rerender();
     });
     bindLevel(container, role, lo.char, rerender);
     if (role === 'survivor') bindAddons(container, rerender);
@@ -713,7 +721,7 @@ function renderSettings() {
   $('set-name').value = settings.name;
   setSeg('set-quality', settings.quality); $('set-quality-hint').textContent = QHINT[settings.quality] + (gpuName() ? ' · Graphics: ' + gpuName().replace(/^ANGLE \((.*)\)$/, '$1').replace(/Direct3D.*$/, '').slice(0, 70) : '');
   setSeg('set-style', settings.style === 'classic' ? 'classic' : 'realistic'); $('set-style-hint').textContent = SHINT[settings.style === 'classic' ? 'classic' : 'realistic'];
-  $('set-dynres').checked = settings.dynres !== false; $('set-fps').checked = !!settings.showFps; $('set-mtimer').checked = settings.matchTimer !== false;
+  $('set-dynres').checked = settings.dynres !== false; $('set-fps').checked = !!settings.showFps; $('set-mtimer').checked = settings.matchTimer !== false; $('set-afs').checked = settings.autoFs !== false;
   $('set-bright').value = settings.brightness || 1; $('set-bright-v').textContent = Math.round((settings.brightness || 1) * 100) + '%';
   $('set-sens').value = settings.sens; $('set-sens-v').textContent = (+settings.sens).toFixed(2);
   $('set-fov').value = settings.fov; $('set-fov-v').textContent = settings.fov;
@@ -727,7 +735,7 @@ function renderSettings() {
 $('tc-edit').addEventListener('click', () => { sound.play('click'); openTouchEditor(); });
 $('set-name').addEventListener('input', e => { settings.name = e.target.value.trim().slice(0, 16) || 'Player'; saveSettings(); renderShowcase(); });
 const SHINT = {
-  realistic: 'Realistic: real photo-scanned ground, stone, brick, wood, metal and bark (Medium/High), real fir trees, swaying grass, moonlight shafts, ambient occlusion, night colour vision and softer shadows. Needs a decent GPU: use Classic on older ' + (MOBILE ? 'phones' : 'laptops') + '.',
+  realistic: 'Realistic: photo-scanned surfaces, real trees, softer shadows. Use Classic on older ' + (MOBILE ? 'phones' : 'laptops') + '.',
   classic: 'Classic: the original painted look. Lighter on older ' + (MOBILE ? 'phones' : 'laptops') + '.',
 };
 seg('set-style', v => { settings.style = v; saveSettings(); $('set-style-hint').textContent = SHINT[v]; stopBG(); makeRenderer(); startBG(); });
@@ -744,6 +752,17 @@ seg('set-style', v => { settings.style = v; saveSettings(); $('set-style-hint').
 seg('set-quality', v => { settings.quality = v; saveSettings(); $('set-quality-hint').textContent = QHINT[v]; stopBG(); makeRenderer(); startBG(); });
 $('set-dynres').addEventListener('change', e => { settings.dynres = e.target.checked; saveSettings(); });
 $('set-fps').addEventListener('change', e => { settings.showFps = e.target.checked; saveSettings(); });
+// 1.9.0 (the owner): fullscreen by itself on computers. Browsers only allow it on a click or key press, so: the first one, and
+// again when a match starts. The Windows app opens fullscreen on its own (tools/electron/main.js). Esc still pauses (keyboard lock).
+const inApp = () => !!window.gdbdDisk;
+function goFullscreen() {
+  if (MOBILE || inApp() || settings.autoFs === false || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  try { const p = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (p && p.then) p.then(() => { try { navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['Escape']).catch(() => {}); } catch {} }).catch(() => {}); } catch {}
+}
+addEventListener('pointerup', goFullscreen, { once: true }); addEventListener('keyup', goFullscreen, { once: true });
+for (const id of ['btn-bots-start', 'btn-lobby-start', 'lobby-start']) { const b = $(id); if (b) b.addEventListener('click', goFullscreen); }
+if (!inApp()) addEventListener('keydown', e => { if (e.key === 'F11' && !MOBILE) { e.preventDefault(); if (document.fullscreenElement) document.exitFullscreen(); else { const w = settings.autoFs; settings.autoFs = true; goFullscreen(); settings.autoFs = w; } } });
+$('set-afs').addEventListener('change', e => { settings.autoFs = e.target.checked; saveSettings(); if (settings.autoFs) goFullscreen(); else if (document.fullscreenElement) document.exitFullscreen(); });
 $('set-mtimer').addEventListener('change', e => { settings.matchTimer = e.target.checked; saveSettings(); });
 function renderThemeRows() { const t = themeOf(settings, profile); $('set-themes').innerHTML = themeCardsHTML(); bindThemeCards($('set-themes')); $('set-vimus-row').classList.toggle('hidden', t === 'none'); $('set-snow-row').classList.toggle('hidden', t !== 'xmas'); $('set-vimus').checked = settings.viMusic !== false; $('set-snow').checked = settings.snow !== false; }
 renderThemeRows();
@@ -843,7 +862,7 @@ const ownsSkin = (c, sk) => sk.price === 0 || !!profile.owned[c + ':' + sk.id];
 const price = n => `${icon('ember')}${Math.round(n).toLocaleString()}`;
 function spend(n, what) {
   if (profile.stats.embers < n) { toast('Not enough Embers. Play matches or claim the gifts in your Inbox.'); sound.play('click'); return false; }
-  profile.stats.embers -= n; saveProfile(); sound.play('escaped'); toast(`Unlocked ${what}!`); renderShowcase();
+  profile.stats.embers -= n; saveProfile(); sound.play('reward'); toast(`Unlocked ${what}!`); renderShowcase();
   return true;
 }
 function openStore(tab, char) {
@@ -978,21 +997,21 @@ function redeem(input) {
   profile.redeemed ||= {};
   if (profile.redeemed[c.id]) { say('This code was already used on this device.'); return; }
   if (c.kind === 'embers') { // (1.6.0: a developer code worth Embers)
-    profile.stats.embers = (profile.stats.embers || 0) + c.amount; profile.redeemed[c.id] = true; saveProfile(); sound.play('escaped');
+    profile.stats.embers = (profile.stats.embers || 0) + c.amount; profile.redeemed[c.id] = true; saveProfile(); sound.play('reward');
     say(`+${c.amount.toLocaleString()} Embers!`, true); toast(`+${c.amount.toLocaleString()} Embers`); try { renderShowcase(); } catch {} try { renderStore(); } catch {}
     return;
   }
   if (c.kind === 'secret') {
     if (profile.owned['granny:freddy']) { say('You already have the Freddy Fazbear outfit.'); return; }
     profile.owned['granny:freddy'] = true;
-    profile.redeemed[c.id] = true; saveProfile(); sound.play('escaped');
+    profile.redeemed[c.id] = true; saveProfile(); sound.play('reward');
     say('Legendary outfit unlocked: Freddy Fazbear for Granny! Find it in Characters > Killers > Granny.', true);
     toast('Secret outfit unlocked: Freddy Fazbear');
     loadFreddy();
     return;
   }
   if (profile.owned[c.char + ':' + c.skin]) { say(`You already own ${c.name} for ${charName(c.char)}. Pass the code on to someone else!`); return; }
-  profile.owned[c.char + ':' + c.skin] = true; profile.redeemed[c.id] = true; saveProfile(); sound.play('escaped');
+  profile.owned[c.char + ':' + c.skin] = true; profile.redeemed[c.id] = true; saveProfile(); sound.play('reward');
   say(`Gift unlocked: ${c.name} for ${charName(c.char)}!`, true); toast('Gift unlocked: ' + c.name);
 }
 function bindCodes(body) {
@@ -1029,15 +1048,15 @@ function bindStore(body) {
   bindCodes(body);
   body.querySelectorAll('[data-cgbuy]').forEach(b => b.onclick = buyCustom);
   body.querySelectorAll('[data-cgplay]').forEach(b => b.onclick = () => { closeStore(); navActions['play-survivor'](); botsCfg.gm = 'custom'; $('bots-gm').value = 'custom'; $('bots-gm').dispatchEvent(new Event('change')); });
-  body.querySelectorAll('[data-teddybuy]').forEach(b => b.onclick = () => { if (ownsTeddy() || !spend(ITEMS.teddy.price, 'Teddy (' + SEASON.name + ')')) return; profile.teddy = SEASON.id; profile.survivor.item = 'teddy'; saveProfile(); sound.play('escaped'); toast('The Teddy is yours for the rest of ' + SEASON.name + '. Hold it up with RMB.'); renderStore(); });
+  body.querySelectorAll('[data-teddybuy]').forEach(b => b.onclick = () => { if (ownsTeddy() || !spend(ITEMS.teddy.price, 'Teddy (' + SEASON.name + ')')) return; profile.teddy = SEASON.id; profile.survivor.item = 'teddy'; saveProfile(); sound.play('reward'); toast('The Teddy is yours for the rest of ' + SEASON.name + '. Hold it up with RMB.'); renderStore(); });
   bindViPass(body); bindThemeCards(body);
-  body.querySelectorAll('[data-psbuy]').forEach(b => b.onclick = () => { if (ownsPS() || !spend(ITEMS.gtaps.price, ITEMS.gtaps.name)) return; profile.gtaps = true; profile.survivor.item = 'gtaps'; saveProfile(); sound.play('escaped'); toast('GTA VI (PlayStation) is yours. Throw it at the killer with RMB.'); renderStore(); });
+  body.querySelectorAll('[data-psbuy]').forEach(b => b.onclick = () => { if (ownsPS() || !spend(ITEMS.gtaps.price, ITEMS.gtaps.name)) return; profile.gtaps = true; profile.survivor.item = 'gtaps'; saveProfile(); sound.play('reward'); toast('GTA VI (PlayStation) is yours. Throw it at the killer with RMB.'); renderStore(); });
   body.querySelectorAll('[data-pseq]').forEach(b => b.onclick = () => { profile.survivor.item = myItem() === 'gtaps' ? 'flashlight' : 'gtaps'; saveProfile(); sound.play('click'); renderStore(); });
   body.querySelectorAll('[data-teddyeq]').forEach(b => b.onclick = () => { profile.survivor.item = myItem() === 'teddy' ? 'flashlight' : 'teddy'; saveProfile(); sound.play('click'); renderStore(); });
-  body.querySelectorAll('[data-adbuy]').forEach(b => b.onclick = () => { const k = b.dataset.adbuy, A = ADDONS[k]; if (profile.addons[k] || !spend(A.price, A.name)) return; profile.addons[k] = true; const L = profile.survivor.addons = cleanAddons(profile.survivor.addons); if (L.length < ADDON_SLOTS) L.push(k); saveProfile(); sound.play('escaped'); renderStore(); });
+  body.querySelectorAll('[data-adbuy]').forEach(b => b.onclick = () => { const k = b.dataset.adbuy, A = ADDONS[k]; if (profile.addons[k] || !spend(A.price, A.name)) return; profile.addons[k] = true; const L = profile.survivor.addons = cleanAddons(profile.survivor.addons); if (L.length < ADDON_SLOTS) L.push(k); saveProfile(); sound.play('reward'); renderStore(); });
   body.querySelectorAll('[data-adeq]').forEach(b => b.onclick = () => { const k = b.dataset.adeq, L = profile.survivor.addons = cleanAddons(profile.survivor.addons); const i = L.indexOf(k); if (i >= 0) L.splice(i, 1); else { if (L.length >= ADDON_SLOTS) L.shift(); L.push(k); } saveProfile(); sound.play('click'); renderStore(); });
-  body.querySelectorAll('[data-kidbuy]').forEach(b => b.onclick = () => { if (profile.pets.child || !spend(SIDEKICKS.child.price, SIDEKICKS.child.name)) return; profile.pets.child = true; profile.killer.pet = 'child'; saveProfile(); sound.play('escaped'); renderStore(); });
-  body.querySelectorAll('[data-crowbuy]').forEach(b => b.onclick = () => { if (profile.pets.crow || !spend(SIDEKICKS.crow.price, SIDEKICKS.crow.name)) return; profile.pets.crow = true; profile.survivor.pet = 'crow'; saveProfile(); sound.play('escaped'); renderStore(); });
+  body.querySelectorAll('[data-kidbuy]').forEach(b => b.onclick = () => { if (profile.pets.child || !spend(SIDEKICKS.child.price, SIDEKICKS.child.name)) return; profile.pets.child = true; profile.killer.pet = 'child'; saveProfile(); sound.play('reward'); renderStore(); });
+  body.querySelectorAll('[data-crowbuy]').forEach(b => b.onclick = () => { if (profile.pets.crow || !spend(SIDEKICKS.crow.price, SIDEKICKS.crow.name)) return; profile.pets.crow = true; profile.survivor.pet = 'crow'; saveProfile(); sound.play('reward'); renderStore(); });
   body.querySelectorAll('[data-crowtoggle]').forEach(b => b.onclick = () => { profile.survivor.pet = crowOf() ? '' : 'crow'; saveProfile(); sound.play('click'); renderStore(); });
   body.querySelectorAll('[data-kidtoggle]').forEach(b => b.onclick = () => { profile.killer.pet = kidOf() ? '' : 'child'; saveProfile(); sound.play('click'); renderStore(); });
   body.querySelectorAll('[data-pet]').forEach(el => el.onclick = e => { if (e.target.closest('button')) return; storePet = el.dataset.pet; sound.play('hover'); renderStore(); });
@@ -1063,7 +1082,7 @@ function bindStore(body) {
     const c = b.dataset.buychar, L = LIMITED(c); if (!L || ownsChar(c)) return;
     if (!onSale(c)) { toast(charName(c) + ' has left the Store.'); renderStore(); return; }
     if (!spend(L.price, charName(c))) return;
-    profile.owned['char:' + c] = true; profile.survivor.char = c; saveProfile(); sound.play('escaped'); toast(charName(c) + ' unlocked!'); renderStore();
+    profile.owned['char:' + c] = true; profile.survivor.char = c; saveProfile(); sound.play('reward'); toast(charName(c) + ' unlocked!'); renderStore();
   });
   body.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { profile.skins[storeChar] = b.dataset.eq; saveProfile(); sound.play('click'); renderStore(); });
   body.querySelectorAll('[data-bundle]').forEach(b => b.onclick = () => {
@@ -1100,7 +1119,7 @@ function renderInbox() {
     const m = INBOX.find(x => x.id === b.dataset.claim);
     if (!m || profile.claimed[m.id]) return;
     profile.claimed[m.id] = true; profile.stats.embers += m.gift.embers; saveProfile();
-    sound.play('escaped'); toast(`+${m.gift.embers.toLocaleString()} Embers`);
+    sound.play('reward'); toast(`+${m.gift.embers.toLocaleString()} Embers`);
     renderInbox(); renderShowcase();
   });
   for (const m of INBOX) profile.readInbox[m.id] = true;
@@ -1207,7 +1226,7 @@ function renderCustom() {
 function buyCustom() {
   if (ownsCustom()) return;
   if (!spend(CUSTOM_PRICE, 'Custom Game')) return;
-  profile.customGame = true; saveProfile(); sound.play('escaped'); toast('Custom Game is yours. Pick it under Game mode in Play.', 5000);
+  profile.customGame = true; saveProfile(); sound.play('reward'); toast('Custom Game is yours. Pick it under Game mode in Play.', 5000);
   renderCustom(); try { renderStore(); } catch (e) {}
 }
 // the bots' loadouts in a Custom Game
@@ -1600,7 +1619,7 @@ function onMatchEnd(S, me, sess) {
         ? `<div class="prog-sum vi-sum">${viBadge(44)}<div><b>VI badge earned!</b><span>Vice Nights: you finished the challenge. The badge and the Vice Legend title are yours for good.</span></div></div>`
         : vr.skipped ? `<div class="prog-sum vi-sum">${viBadge(30)}<div><b>Vice Nights</b><span>Easy matches don't count towards the VI badge.</span></div></div>`
         : `<div class="prog-sum vi-sum">${viBadge(30)}<div><b>Vice Nights</b><span>${Math.min(vr.esc, G.esc)}/${G.esc} escapes · ${Math.min(vr.kills, G.kills)}/${G.kills} kills</span></div></div>`);
-      if (vr.earned) { sound.play('escaped'); toast('You earned the VI badge!', 6000); }
+      if (vr.earned) { sound.play('reward'); toast('You earned the VI badge!', 6000); }
     }
     // 1.8.0: Granny's Christmas Cup: the fastest bot-match win as a killer
     const cr = cupRecord(profile, S, me, sess);
@@ -1610,7 +1629,7 @@ function onMatchEnd(S, me, sess) {
         ? `<div class="prog-sum cup-sum">${tr}<div><b>Tournament</b><span>${esc(cr.reason)}${cr.best ? ` Your best: ${fmtTime(cr.best.ms)}.` : ''}</span></div></div>`
         : `<div class="prog-sum cup-sum">${tr}<div><b>${cr.pb ? 'New Tournament record: ' : 'Tournament time: '}${fmtTime(cr.ms)}</b><span>${cr.pb ? 'Your best time so far. It is on the global leaderboard now.' : `Your best is still ${fmtTime(cr.best.ms)}.`} <a href="#" data-opencup>See the board</a></span></div></div>`);
       const oc = $('results-list').querySelector('[data-opencup]'); if (oc) oc.onclick = e => { e.preventDefault(); sound.play('click'); endSession(); openPanel('p-cup', 'Tournament', true); };
-      if (cr.pb) { sound.play('escaped'); toast(`New Tournament record: ${fmtTime(cr.ms)}!`, 6000); publishCupEntry(profile, settings.name, profile.accent); }
+      if (cr.pb) { sound.play('reward'); toast(`New Tournament record: ${fmtTime(cr.ms)}!`, 6000); publishCupEntry(profile, settings.name, profile.accent); }
       try { renderCupCard(); } catch {}
     }
     saveProfile();
@@ -2075,17 +2094,17 @@ function renderPass(keep) {
   };
   $('pass-body').querySelectorAll('[data-claim]').forEach(b => b.onclick = () => {
     const rw = claim(b.dataset.claim); if (!rw) return;
-    saveProfile(); sound.play('escaped'); toast(`Claimed: ${rw.label}`); renderPass(true); renderShowcase();
+    saveProfile(); sound.play('reward'); toast(`Claimed: ${rw.label}`); renderPass(true); renderShowcase();
   });
   $('pass-body').querySelectorAll('[data-claimall]').forEach(b => b.onclick = () => {
     let n = 0, em = 0;
     for (const key of ready) { const rw = claim(key); if (rw) { n++; em += rw.embers || 0; } }
     if (!n) return;
-    saveProfile(); sound.play('escaped'); toast(`Collected ${n} reward${n > 1 ? 's' : ''}${em ? ` · +${em.toLocaleString()} Embers` : ''}`); renderPass(true); renderShowcase();
+    saveProfile(); sound.play('reward'); toast(`Collected ${n} reward${n > 1 ? 's' : ''}${em ? ` · +${em.toLocaleString()} Embers` : ''}`); renderPass(true); renderShowcase();
   });
   $('pass-body').querySelectorAll('[data-buypass]').forEach(b => b.onclick = () => {
     if (P.season.prem || !spend(PASS_PRICE, SEASON.name + ' premium pass')) return;
-    P.season.prem = true; saveProfile(); sound.play('escaped'); renderPass(true);
+    P.season.prem = true; saveProfile(); sound.play('reward'); renderPass(true);
   });
 }
 
@@ -2330,13 +2349,13 @@ function giftDialog(id) {
     const err = friends.gift(id, amt);
     if (err) { toast(err); return; }
     profile.stats.embers -= amt; saveProfile(); renderShowcase();
-    c.classList.add('hidden'); sound.play('escaped');
+    c.classList.add('hidden'); sound.play('reward');
     toast(`Sent ${amt.toLocaleString()} Embers to ${f.name}${friends.online(id) ? '' : ' (they will get them next time they are online)'}`, 5000);
   };
 }
 friends.on('gift', (id, name, amount) => {
   profile.stats.embers += amount; saveProfile(); renderShowcase();
-  sound.play('escaped'); toast(`🎁 ${name} gifted you ${amount.toLocaleString()} Embers!`, 7000);
+  sound.play('reward'); toast(`🎁 ${name} gifted you ${amount.toLocaleString()} Embers!`, 7000);
   if (!$('store').classList.contains('hidden')) renderStore();
 });
 friends.on('chat', (id, name, text) => { if (chatWith === id && !$('p-friends').classList.contains('hidden')) { friends.unread.delete(id); return; } toast(`${name || 'Friend'}: ${String(text).slice(0, 80)}`, 5000); sound.play('click'); });
@@ -2375,7 +2394,7 @@ let awT = 0;
 awards.on('live', () => { if ($('p-pass').classList.contains('hidden') || Date.now() - awT < 1500) return; awT = Date.now(); renderPass(true); });
 awards.on('reveal', (w, r) => showAwards(w, r));
 function showAwards(w, r) {
-  closePanel(); sound.play('escaped');
+  closePanel(); sound.play('reward');
   const card = (t, x, stat) => `<div class="aw-card"><small>${t}</small>${x ? `<b>${esc(x.n)}</b><span>${stat}</span>` : '<b>No winner</b><span>nobody qualified this week</span>'}</div>`;
   const A = $('announce');
   A.innerHTML = `<div class="an-bg"></div><div class="an-inner aw-an"><div class="an-kicker">Weekly Awards · week ending ${new Date(revealOf(w)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</div>

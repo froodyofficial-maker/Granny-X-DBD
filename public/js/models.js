@@ -10,6 +10,7 @@ import { makeChuckyGlb, animateChucky } from './chuckyGlb.js';
 import { makeSlappy, animateSlappy } from './slappyGlb.js';
 import { makeGrannyGlb, animateGranny, makeSlendrinaGlb, animateSlendrina, makeAngelineGlb, animateAngeline, makeNosferatuGlb, animateNosferatu, makeFatherGlb, animateFather, loadSkinModel, skinModelReady } from './grannyGlb.js';
 import { makeRealism, loadRealism, realismReady } from './realism.js';
+import { HUMANS, humanReady, makeHuman, humanCorpse } from './human.js';
 import { makeStaticKiller, animateStaticKiller, cloneStatic } from './glbModels.js';
 import { applySkinFx } from './skinfx.js';
 import { GFX, realistic, surface } from './gfx.js';
@@ -33,7 +34,7 @@ export const OUTLINE_VS = `
   }`;
 export const OUTLINE_FS = `uniform vec3 color; uniform float opacity; uniform float time;
   void main(){ gl_FragColor = vec4(color * (1.15 + 0.15 * sin(time * 3.0)), 0.95 * opacity); }`;
-export const STENCIL_OUT = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp };
+export const STENCIL_OUT = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.GreaterStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp };
 export const AURA_T = { value: 0 }; // (shared clock for the pulse)
 export function auraMat(color) {
   const key = color;
@@ -50,7 +51,7 @@ export function auraMat(color) {
 }
 const maskMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp });
 const fillMats = new Map();
-const fillMat = color => { if (!fillMats.has(color)) fillMats.set(color, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.13, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp })); return fillMats.get(color); };
+const fillMat = color => { if (!fillMats.has(color)) fillMats.set(color, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.05, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.IncrementStencilOp })); return fillMats.get(color); };
 // give an aura mesh its mask + fill children (once), and colour the fill like the outline. Children follow the aura's
 // visibility, so the rest of the game keeps switching auras on and off exactly as before.
 export function auraParts(a) {
@@ -294,7 +295,14 @@ function buildHand(R, jn, s, skin, b = 1, nails = false) {
 }
 
 const FEMALE = { mara: true, june: true };
+// 1.9.0: the joints alone, nothing to draw: they pose the real human models (human.js)
+function bareRig() { const R = new Rig(); R.mesh = () => {}; buildBody(R, {}); R.kind = 'survivor'; return R; }
 export function makeSurvivor(def, sk = {}) {
+  const hu = def.human || def.id;
+  if (HUMANS[hu] && humanReady(hu) && !sk.glb) {
+    const H = makeHuman(hu, bareRig(), sk, DETAIL.lite);
+    bloodBody(H); applySkinFx(H, sk); return H;
+  }
   const R = new Rig();
   const fem = !!FEMALE[def.id];
   def = { ...def, shirt: sk.shirt ?? def.shirt, pants: sk.pants ?? def.pants, hair: sk.hair ?? def.hair };
@@ -379,6 +387,7 @@ export function makeSurvivor(def, sk = {}) {
 // santa, coat, scarf, beanie }; pose(j) turns the joints; place: { x, y, z, yaw, rx, rz }
 const ckm = (m, k = 'cloth') => { m.userData.ck = k; return m; };
 export function corpseParts(def, pose, place = {}) {
+  const H = humanCorpse(bareRig, def, pose, place, DETAIL.lite); if (H) return H; // 1.9.0: real people
   const seg0 = DETAIL.seg; DETAIL.seg = Math.min(seg0, 0.75); // (a lot of them: fewer polygons each)
   try {
     const R = new Rig();
@@ -735,7 +744,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 // s: { anim, speed, crouch, injured, t, atk, vaultF, ... }
 export function animate(R, s, dt) {
   if (R.fxTick) R.fxTick(dt, (R.t || 0) + dt);
-  if (R.retarget) { animate(R.proc, s, dt); R.copy(); return; }
+  if (R.retarget) { animate(R.proc, s, dt); if (R.human) R.update(s, dt); else R.copy(); return; }
   if (R.staticGlb) return animateStaticKiller(R, s, dt);
   if (R.slappy) return animateSlappy(R, s, dt);
   if (R.chucky) return animateChucky(R, s, dt);
@@ -1451,18 +1460,18 @@ export function pineGeo(seed) {
 }
 // realistic pine: a trunk and ~80 drooping fir fronds (alpha cards, two crossed planes each),
 // with normals bent outward from the crown so the tree lights softly like real foliage
-export function pineCards(seed, snow = false) {
+export function pineCards(seed, snow = false, light = false) { // (light: phones, a tenth of the triangles)
   let a = seed * 9301 + 49297; const rnd = () => { a = (a * 9301 + 49297) % 233280; return a / 233280; };
-  const trunk = mergeGeos([{ geo: new THREE.CylinderGeometry(0.06, 0.32, 10, 10, 4), matrix: new THREE.Matrix4().makeTranslation(0, 5, 0) }]);
-  const parts = [], whorls = 15, top = 10.4, bottom = 1.5;
+  const trunk = mergeGeos([{ geo: new THREE.CylinderGeometry(0.06, 0.32, 10, light ? 6 : 10, light ? 1 : 4), matrix: new THREE.Matrix4().makeTranslation(0, 5, 0) }]);
+  const parts = [], whorls = light ? 10 : 15, top = 10.4, bottom = light ? 2.5 : 1.7;
   const e = new THREE.Euler(), qq = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
   for (let w = 0; w < whorls; w++) {
     const f = w / (whorls - 1), y = bottom + f * (top - bottom - 0.4) + (rnd() - 0.5) * 0.25;
-    const L = 0.45 + 2.5 * Math.pow(1 - f, 0.95) + rnd() * 0.3, n = f > 0.8 ? 4 : 6, ph = rnd() * 6.28;
+    const L = 0.45 + 2.5 * Math.pow(1 - f, 0.95) + rnd() * 0.3, n = light ? (f > 0.7 ? 3 : 5) : f > 0.8 ? 4 : 6, ph = rnd() * 6.28;
     for (let b = 0; b < n; b++) {
       const yaw = ph + b / n * Math.PI * 2 + (rnd() - 0.5) * 0.5, pitch = -(0.12 + f * 0.1 + rnd() * 0.18), droop = 0.18 + rnd() * 0.16;
-      for (const roll of [0, 1.15 + rnd() * 0.3]) {
-        const g = new THREE.PlaneGeometry(L, L * 0.5 + 0.25, 4, 1); g.translate(L / 2, 0, 0); g.rotateX(-Math.PI / 2 + roll);
+      for (const roll of light ? [0.25] : [0, 1.15 + rnd() * 0.3]) {
+        const g = new THREE.PlaneGeometry(L * (light ? 1.12 : 1), (L * 0.5 + 0.25) * (light ? 1.5 : 1), light ? 2 : 4, 1); g.translate(L / 2, 0, 0); g.rotateX(-Math.PI / 2 + roll);
         const p = g.attributes.position;
         for (let k = 0; k < p.count; k++) { const t = p.getX(k) / L; p.setY(k, p.getY(k) - droop * t * t * L); }
         e.set(0, yaw, pitch, 'YZX'); qq.setFromEuler(e);
@@ -1487,32 +1496,42 @@ export function pineCards(seed, snow = false) {
   leaves.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return { trunk, leaves };
 }
-export function bushGeo(seed) {
-  const g = new THREE.IcosahedronGeometry(0.7, 2), p = g.attributes.position;
-  let a = seed * 7919 + 13; const rnd = () => { a = (a * 9301 + 49297) % 233280; return a / 233280; };
-  const off = new Map();
-  for (let i = 0; i < p.count; i++) {
-    const key = p.getX(i).toFixed(2) + p.getY(i).toFixed(2) + p.getZ(i).toFixed(2);
-    if (!off.has(key)) off.set(key, 0.7 + rnd() * 0.5);
-    const k = off.get(key);
-    p.setXYZ(i, p.getX(i) * k, Math.max(-0.1, p.getY(i) * k * 0.7), p.getZ(i) * k);
+// 1.9.0: a shrub: fronds fanned out of the ground (the pines' needle cards), dark inside, snow or age on the tips
+export function bushGeo(seed, snow = false, dead = false) {
+  let q = seed * 7919 + 13; const rr = () => { q = (q * 9301 + 49297) % 233280; return q / 233280; };
+  const parts = [], n = DETAIL.lite ? 9 : 20, e = new THREE.Euler(), qq = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  for (let i = 0; i < n; i++) {
+    const L = 0.55 + rr() * 0.5, g = new THREE.PlaneGeometry(L, L * 0.55, 2, 1); g.translate(L / 2, 0, 0); g.rotateX(rr() * 3.14);
+    const P = g.attributes.position; for (let k = 0; k < P.count; k++) { const t = P.getX(k) / L; P.setY(k, P.getY(k) - t * t * 0.16); }
+    e.set(0, i / n * 12.566 + rr() * 0.6, 0.25 + rr() * 1.05, 'YZX'); qq.setFromEuler(e); parts.push({ geo: g, matrix: new THREE.Matrix4().compose(new THREE.Vector3((rr() - 0.5) * 0.3, 0.02, (rr() - 0.5) * 0.3), qq, one) });
   }
-  g.computeVertexNormals();
-  return g;
+  const g = mergeGeos(parts), P = g.attributes.position, N = g.attributes.normal, C = new Float32Array(P.count * 3), v = new THREE.Vector3(), c = new THREE.Color(), sn = new THREE.Color(0.8, 0.85, 0.92);
+  for (let i = 0; i < P.count; i++) { v.set(P.getX(i), P.getY(i) + 0.25, P.getZ(i)); const k = Math.min(1, v.length() / 0.95); v.normalize(); N.setXYZ(i, v.x, v.y, v.z); dead ? c.setRGB(0.75, 0.6, 0.42) : c.setRGB(0.8, 0.86, 0.72); c.multiplyScalar(0.3 + 0.8 * k); if (snow) c.lerp(sn, Math.max(0, k - 0.45) * 1.3 * Math.max(0, v.y)); C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g;
 }
 
+// 1.9.0: boulders: a finely divided ball pushed about by a few octaves of noise and cut by flat faces, welded so it shades smoothly
 export function rockGeo(seed) {
-  const geo = new THREE.IcosahedronGeometry(1, 1);
-  const p = geo.attributes.position;
-  let s = seed * 9301 + 49297;
-  const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
-  const offs = new Map();
-  for (let i = 0; i < p.count; i++) {
-    const key = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3);
-    if (!offs.has(key)) offs.set(key, 0.75 + rnd() * 0.45);
-    const k = offs.get(key);
-    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.75, p.getZ(i) * k);
+  const n = DETAIL.lite ? 14 : 26, geo = new THREE.SphereGeometry(1, n, Math.round(n * 0.7)), P = geo.attributes.position, UV = geo.attributes.uv, v = new THREE.Vector3(), pl = [];
+  let q = seed * 9301 + 49297; const rr = () => { q = (q * 9301 + 49297) % 233280; return q / 233280; };
+  for (let i = 0; i < 9; i++) { const a = rr() * 6.283, y = rr() * 1.6 - 0.6; pl.push([new THREE.Vector3(Math.cos(a), y, Math.sin(a)).normalize(), 0.72 + rr() * 0.2]); }
+  const f = (x, y, z) => Math.sin(x * 2.1 + seed) * Math.sin(y * 2.7 + seed * 2) * Math.sin(z * 2.3 + seed * 3) * 0.16 + Math.sin(x * 5.3 + y * 3.1 + seed) * Math.sin(z * 5.9 - y * 4.3) * 0.055 + Math.sin(x * 13 + z * 7) * Math.sin(y * 12 - x * 5) * 0.02;
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i).normalize(); let r = 1 + f(v.x, v.y, v.z);
+    for (const [d, h] of pl) { const c = v.dot(d); if (c > 0.05) r = Math.min(r, h / c + 0.02 * f(v.z * 3, v.x * 3, v.y * 3)); }
+    P.setXYZ(i, v.x * r, v.y * r * 0.8, v.z * r); UV.setXY(i, UV.getX(i) * 3, UV.getY(i) * 1.6);
   }
   geo.computeVertexNormals();
+  const N = geo.attributes.normal, w = n + 1; for (let j = 0; j < P.count / w; j++) { const a = j * w, b = a + n; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } // (close the seam)
   return geo;
+}
+// snow lying on whatever faces up (rocks, cars): in the material, so any model takes it
+export function snowTop(m, k = 1) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { prev && prev(sh, r);
+    sh.vertexShader = 'varying vec3 vSnN; varying vec3 vSnP;\n' + sh.vertexShader.replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n vSnN = inverseTransformDirection(transformedNormal, viewMatrix); vSnP = position;');
+    sh.fragmentShader = 'varying vec3 vSnN; varying vec3 vSnP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { float n = sin(vSnP.x * 9.0 + sin(vSnP.z * 7.0)) * sin(vSnP.z * 11.0 + vSnP.y * 5.0) * 0.08; float s = smoothstep(0.52, 0.74, normalize(vSnN).y + n) * ${k.toFixed(2)}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.79, 0.87), s); diffuseColor.a = max(diffuseColor.a, s); }`);
+  };
+  m.customProgramCacheKey = () => 'gdbd-snowtop' + k + (m.map ? 1 : 0); return m;
 }

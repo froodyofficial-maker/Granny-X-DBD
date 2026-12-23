@@ -2,6 +2,7 @@
 // wide key-art banners for chapters and collections (dark fog, a hard rim light, the killer's
 // colour). Rendered once per character/outfit with a small offscreen renderer and cached.
 import * as THREE from 'three';
+import { HUMANS, humanReady } from './human.js';
 import { makeKiller, makeSurvivor, animate } from './models.js';
 import { KILLERS, SURVIVORS, skinOf } from './config.js';
 
@@ -33,7 +34,7 @@ function stage(char, skin, banner) {
   const isK = !!KILLERS[char];
   const rig = isK ? makeKiller(char, skinOf(char, skin)) : makeSurvivor(SURVIVORS[char], skinOf(char, skin));
   // settle into a pose
-  for (let i = 0; i < 40; i++) animate(rig, { anim: isK ? 'menace' : 'idle', speed: 0, t: i * 0.05 }, 0.05);
+  for (let i = 0; i < 40; i++) animate(rig, { anim: isK ? 'menace' : 'idle', speed: 0, t: i * 0.05, calm: true }, 0.05);
   rig.root.updateMatrixWorld(true);
   scene.add(rig.root);
   const box = new THREE.Box3().setFromObject(rig.root);
@@ -44,7 +45,7 @@ function stage(char, skin, banner) {
 export function art(kind, char, skin = 'default', w = 256, h = 256) {
   const key = kind + ':' + char + ':' + skin + ':' + w + 'x' + h;
   if (cache.has(key)) return cache.get(key);
-  let url = '';
+  let url = ''; if (HUMANS[char] && !humanReady(char)) return ''; // (1.9.0: an empty card until the real model is in, main.js draws it again then)
   try {
     const r = renderer();
     r.setPixelRatio(1); r.setSize(w, h, false);

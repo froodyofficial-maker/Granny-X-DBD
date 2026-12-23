@@ -6,7 +6,9 @@
 // candy canes, a sleigh, cars, the town tree, market stalls, carolers round a lamp post.
 // Everything static goes into one Batch: one mesh per material for the whole map (a few dozen draw calls in all).
 import * as THREE from 'three';
-import { mat, mergeGeos, corpseParts } from './models.js';
+import { mat, mergeGeos, corpseParts, snowTop } from './models.js';
+import { BODY_MATS } from './human.js';
+import { makeVictimCar } from './grannyGlb.js';
 import { tex } from './textures.js';
 import { rng } from './map.js';
 
@@ -66,11 +68,17 @@ function roadTex() {
   const [c, x] = cnv(256, 512), R = rng(5);
   x.fillStyle = '#1c1d20'; x.fillRect(0, 0, 256, 512);
   for (let i = 0; i < 1400; i++) { x.fillStyle = `rgba(${R() < 0.6 ? '8,8,10' : '60,62,68'},${R() * 0.3})`; x.fillRect(R() * 256, R() * 512, 1 + R() * 3, 1 + R() * 3); }
-  // grey slush between the wheel tracks and in a narrow band at the kerbs (the snow round the road meets it)
-  x.fillStyle = 'rgba(120,128,140,0.35)'; for (const cx of [128]) x.fillRect(cx - 30, 0, 60, 512);
-  const g = x.createLinearGradient(0, 0, 256, 0); g.addColorStop(0, 'rgba(170,178,192,0.85)'); g.addColorStop(0.08, 'rgba(150,158,170,0.3)'); g.addColorStop(0.14, 'rgba(0,0,0,0)'); g.addColorStop(0.86, 'rgba(0,0,0,0)'); g.addColorStop(0.92, 'rgba(150,158,170,0.3)'); g.addColorStop(1, 'rgba(170,178,192,0.85)');
-  x.fillStyle = g; x.fillRect(0, 0, 256, 512);
-  for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(140,148,160,${R() * 0.25})`; x.beginPath(); x.ellipse(R() * 256, R() * 512, 4 + R() * 14, 6 + R() * 30, 0, 0, 7); x.fill(); }
+  // 1.9.0: wheel tracks worn dark, thin slush between and beside them breaking up into crumbs, cracks, tar seams
+  const id = x.getImageData(0, 0, 256, 512), d = id.data, h2 = (i, j) => { const q = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return q - Math.floor(q); };
+  const ns = (u, v, pu, pv) => { const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, w = t => t * t * (3 - 2 * t), a = (m, k) => h2(((m % pu) + pu) % pu, ((k % pv) + pv) % pv); return (a(i, j) * (1 - w(f)) + a(i + 1, j) * w(f)) * (1 - w(g)) + (a(i, j + 1) * (1 - w(f)) + a(i + 1, j + 1) * w(f)) * w(g); };
+  const fb = (u, v) => ns(u * 8, v * 16, 8, 16) * 0.5 + ns(u * 19, v * 38, 19, 38) * 0.3 + ns(u * 53, v * 106, 53, 106) * 0.2;
+  for (let j = 0; j < 512; j++) for (let i = 0; i < 256; i++) {
+    const u = i / 256, v = j / 512, k = (j * 256 + i) * 4, n = fb(u, v), e = Math.min(u, 1 - u), track = Math.min(Math.abs(u - 0.29), Math.abs(u - 0.71));
+    let s = Math.max(0, 1 - e / 0.09) * 1.1 + Math.max(0, Math.min(1, (track - 0.09) / 0.07)) * 0.42; s = Math.max(0, Math.min(1, (s + n * 1.15 - 0.95) * 2.6));
+    const g = 0.75 + h2(i, j) * 0.5; for (let q = 0; q < 3; q++) d[k + q] = d[k + q] * g * (1 - s) + [126, 134, 148][q] * (0.72 + n * 0.45) * s;
+  }
+  x.putImageData(id, 0, 0);
+  x.strokeStyle = 'rgba(6,6,8,0.7)'; for (let i = 0; i < 7; i++) { let px = 40 + R() * 176, py = R() * 512; x.lineWidth = 0.7 + R(); x.beginPath(); x.moveTo(px, py); for (let q = 0; q < 9; q++) { px += (R() - 0.5) * 26; py += (R() - 0.3) * 22; x.lineTo(px, py); } x.stroke(); }
   return canvasTex(c);
 }
 const MSGS = ['SHE HEARD YOU', 'MERRY CHRISTMAS', 'NAUGHTY', 'SILENT NIGHT', 'HO HO HO'];
@@ -309,10 +317,10 @@ const WOUNDS = {
 export function buildXmas(W, M, quality, R0) {
   const scene = W.scene, lite = quality === 'potato' || quality === 'low', R = rng(M.seed * 13 + 5);
   const B = new Batch(), bulbs = W.fx.bulbs, lights = [], decals = [], wallDecals = [], msgs = [], prints = [];
-  const signs = [];
+  const signs = [], cars = []; // cars: { m: matrix, c: tint, snow } (one instanced mesh per material)
   const proxy = []; // roofs and ceilings: what the camera and the snow test against (W.glb)
   const keyOf = m => m.userData.ck || (m.metalness > 0.5 ? 'metal' : (m.roughness ?? 1) < 0.4 ? 'gloss' : 'satin');
-  const light = (x, y, z, color, I, d, kind = 'warm') => { const L = new THREE.PointLight(color, I, d, 1.6); L.position.set(x, y, z); scene.add(L); lights.push({ L, base: I, kind, ph: R() * 10 }); return L; };
+  const light = (x, y, z, color, I0, d, kind = 'warm') => { const I = I0 * 1.9, L = new THREE.PointLight(color, I, d, 1.45); L.position.set(x, y, z); scene.add(L); lights.push({ L, base: I, kind, ph: R() * 10 }); return L; };
   // blood on the floor / in the snow: cell 0 splatter, 1 pool, 2 spray, 3 smear (the shared blood atlas)
   const blood = (x, z, s, cell = 1, rot = R() * 6.28, y = 0) => decals.push({ x, y: y + 0.018 + decals.length % 30 * 0.0003, z, s, cell, rot });
   // on a wall: centre, the wall's outward normal (yaw), size, cell
@@ -915,6 +923,7 @@ export function buildXmas(W, M, quality, R0) {
   }
   function car(v, F) {
     const m = F.m, cc = R.pick([0x6a1414, 0x1e2a3a, 0xc8c4b8, 0x2a3a2a, 0x3a3a3e]);
+const real = makeVictimCar(); if (real) cars.push({ m: F.base.clone(), c: R.pick([0xffffff, 0xd8c8b8, 0xb8c4d0, 0xc8b0a0]), snow: !v.garage, proto: real }); else {
     const s = new THREE.Shape(); s.moveTo(-2.15, 0.35); s.lineTo(2.15, 0.35); s.lineTo(2.2, 0.75); s.lineTo(1.0, 0.85); s.lineTo(0.45, 1.38); s.lineTo(-0.95, 1.4); s.lineTo(-1.6, 0.92); s.lineTo(-2.2, 0.85); s.closePath();
     const g = new THREE.ExtrudeGeometry(s, { depth: 1.7, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 }); g.translate(0, 0, -0.85);
     B.add('gloss', g, m(0, 0, 0, 0, -Math.PI / 2, 0), col(cc));
@@ -924,6 +933,7 @@ export function buildXmas(W, M, quality, R0) {
     for (const s2 of [-1, 1]) { B.add('emit', box(0.3, 0.1, 0.04), m(s2 * 0.6, 0.65, 2.21), col(0xfff0c8, 0.6)); B.add('emit', box(0.28, 0.1, 0.04), m(s2 * 0.6, 0.72, -2.21), col(0xff2010, 0.8)); }
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { B.add('matte', cyl(0.34, 0.34, 0.24, 14), m(sx * 0.82, 0.34, sz * 1.35, 0, 0, Math.PI / 2), col(0x121212)); B.add('metal', cyl(0.18, 0.18, 0.25, 10), m(sx * 0.83, 0.34, sz * 1.35, 0, 0, Math.PI / 2), col(0x9a9a9a)); }
     if (!v.garage) B.add('snow', box(1.55, 0.08, 1.25), m(0, 1.42, -0.27)); if (!v.garage) { B.add('snow', box(1.6, 0.06, 1.0), m(0, 0.84, 1.6, 0.05, 0, 0)); B.add('snow', box(1.6, 0.06, 0.55), m(0, 0.89, -1.9, -0.05, 0, 0)); }
+    }
     proxy.length; // (the car is solid: its collision box is in xmasmap)
     if (v.body) {
       if (v.garage || R() < 0.5) {
@@ -933,7 +943,7 @@ export function buildXmas(W, M, quality, R0) {
       } else {
         // pulled half out of the driver's door, legs still inside
         const q = F.p(1.45, 0, 0.1); corpse({ pose: 'legsup', x: q.x, z: q.z, yaw: F.yaw(-Math.PI / 2), rx: -Math.PI / 2, anchor: 'ground', y: 0, wounds: ['belly', 'throat'] });
-        B.add('gloss', box(0.06, 0.8, 1.1), m(1.4, 0.75, 0.9, 0, -1.0, 0), col(cc));
+        if (!cars.length) B.add('gloss', box(0.06, 0.8, 1.1), m(1.4, 0.75, 0.9, 0, -1.0, 0), col(cc));
       }
       blood(...[F.p(1.2, 0, 1.4).x, F.p(1.2, 0, 1.4).z], 2.0, 1, R() * 6, v.garage ? 0.015 : 0);
     }
@@ -989,19 +999,29 @@ export function buildXmas(W, M, quality, R0) {
       stone: () => std({ map: T2('stone').map, normalMap: T2('stone').normalMap, rough: 0.9 }), brick: () => std({ map: T2('brick').map, normalMap: T2('brick').normalMap, rough: 0.92 }), bark: () => std({ map: T2('bark').map, rough: 1 }),
       cloth: () => std({ map: T2('cloth').map, rough: 0.95 }), cloth2: () => std({ map: T2('cloth').map, rough: 0.95, side: THREE.DoubleSide }), skin: () => std({ map: T2('skin').map, rough: 0.62 }), leather: () => std({ map: T2('leather').map, rough: 0.6 }),
       snow: () => std({ map: T2('snow').map, normalMap: T2('snow').normalMap, rough: 0.8 }), needles: () => std({ map: T2('foliage').map, rough: 0.95 }), shingle: () => std({ map: T2('boards').map, rough: 0.9 }),
-      plaster: () => std({ rough: 0.95 }), porcelain: () => std({ rough: 0.2 }), rug: () => std({ map: rugTex(), rough: 1 }), road: () => std({ map: roadTex(), rough: 0.42 }),
+      plaster: () => std({ rough: 0.95 }), porcelain: () => std({ rough: 0.2 }), rug: () => std({ map: rugTex(), rough: 1 }), road: () => std({ map: roadTex(), rough: 0.62 }),
       glass: () => std({ rough: 0.05, metal: 0.3, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }), ice: () => std({ rough: 0.05, transparent: true, opacity: 0.75 }),
       gore: () => std({ rough: 0.2, emissive: 0x120000 }), guts: () => std({ rough: 0.28, emissive: 0x100000 }), organ: () => std({ rough: 0.22, emissive: 0x100000 }), bone: () => std({ rough: 0.6 }),
       paper0: () => std({ map: wp[0], rough: 0.9 }), paper1: () => std({ map: wp[1], rough: 0.9 }), paper2: () => std({ map: wp[2], rough: 0.9 }),
     };
     for (const k in B.g) {
       const list = B.g[k]; if (!list.length) continue;
-      const material = k.startsWith('w:') ? wallMat(k.slice(2)) : (MATS[k] || MATS.satin)();
+      const material = k.startsWith('w:') ? wallMat(k.slice(2)) : k.startsWith('h:') ? Object.assign(BODY_MATS[k].clone(), { vertexColors: true, onBeforeCompile: () => {} }) : (MATS[k] || MATS.satin)();
       if (k.startsWith('w:')) { material.vertexColors = true; material.needsUpdate = true; }
       const geo = mergeGeos(list), mesh = new THREE.Mesh(geo, material); mesh.name = 'x:' + k;
       mesh.castShadow = !['emit', 'glass', 'road', 'floor', 'rug', 'plaster', 'ice', 'concrete'].includes(k) && !k.startsWith('paper'); mesh.receiveShadow = k !== 'emit';
       if (k === 'glass' || k === 'ice') mesh.renderOrder = 2;
       scene.add(mesh);
+    }
+    // 1.9.0: the parked cars: the real model, every car of a kind in one draw per material, snow lying on them outside
+    for (const snow of [true, false]) {
+      const list = cars.filter(c => c.snow === snow); if (!list.length) continue;
+      const by = new Map(), P = list[0].proto; P.updateMatrixWorld(true); P.traverse(o => { if (o.isMesh && o.visible) { const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (!by.has(mt)) by.set(mt, []); by.get(mt).push({ geo: o.geometry, matrix: o.matrixWorld.clone(), color: new THREE.Color(1, 1, 1) }); } });
+      for (const [mt, items] of by) {
+        let mm = lite ? new THREE.MeshLambertMaterial({ map: mt.map, color: mt.color, transparent: mt.transparent, opacity: mt.opacity, side: mt.side }) : mt.clone(); if (snow) snowTop(mm);
+        const im = new THREE.InstancedMesh(mergeGeos(items), mm, list.length); list.forEach((c, i) => { im.setMatrixAt(i, c.m); im.setColorAt(i, new THREE.Color(c.c)); });
+        im.castShadow = !mt.transparent; im.receiveShadow = true; im.name = 'x:car'; im.computeBoundingSphere(); scene.add(im);
+      }
     }
     // the stall signs
     for (const sgn of signs) { const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), lite ? new THREE.MeshLambertMaterial({ map: signTex(sgn.text) }) : new THREE.MeshStandardMaterial({ map: signTex(sgn.text), roughness: 0.8 })); sm.applyMatrix4(sgn.m); scene.add(sm); }

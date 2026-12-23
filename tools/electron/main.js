@@ -141,6 +141,8 @@ function boot() {
     if (s && !s.isDestroyed()) setTimeout(() => { if (!s.isDestroyed()) s.destroy(); }, 250);
   }
 
+  // Settings > "Fullscreen when the game starts" (on unless it was switched off; the game mirrors its settings to disk)
+  function wantFullscreen() { try { return JSON.parse(fs.readFileSync(path.join(dataDir, 'saves', 'settings.json'), 'utf8')).autoFs !== false; } catch { return true; } }
   function create() {
     const t0 = Date.now();
     win = new BrowserWindow({
@@ -152,7 +154,7 @@ function boot() {
     const show = why => {
       if (shown || !win || win.isDestroyed()) return; shown = true;
       log('game window shown after', Date.now() - t0, 'ms (' + why + ')');
-      win.maximize(); win.show(); win.focus(); closeSplash();
+      win.maximize(); win.show(); if (wantFullscreen()) win.setFullScreen(true); win.focus(); closeSplash(); // (1.9.0: opens fullscreen)
     };
     win.once('ready-to-show', () => show('ready'));
     // slow PCs: keep the splash up and say so; show the window anyway after a while so nobody waits on nothing

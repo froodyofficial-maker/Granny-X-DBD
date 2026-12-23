@@ -12,7 +12,7 @@ import { photoGround } from './pbr.js';
 import { buildMeatWorld, updateMeatLights } from './meatworld.js';
 import { LOOK, cypressGeos, snowify, buildThemeExtras, updateThemeFx } from './themeworld.js';
 import { XSTYLES } from './xmasworld.js';
-import { setDetail, mat, boxGeo, mergeGeos, treeGeos, pineGeo, pineCards, bushGeo, rockGeo, makeGenerator, makeCage, poseHookLegs, makeBarricade, makeGate, makeSwitch } from './models.js';
+import { setDetail, mat, boxGeo, mergeGeos, treeGeos, pineGeo, pineCards, bushGeo, rockGeo, snowTop, makeGenerator, makeCage, poseHookLegs, makeBarricade, makeGate, makeSwitch } from './models.js';
 
 export const QUALITY = {
   // potato: for very weak laptops / integrated graphics. No shadows, no post-processing, cheap materials.
@@ -69,7 +69,7 @@ function winterize(L) {
   const S = LOOK.snow;
   return { ...L, fog: 0x1c2330, sky: [0x02040a, 0x0c1424], hemi: [0x8aa0c4, 0x2a3040, L.hemi[2] * 0.95], amb: 0x2a3244, moon: [0xc8d8f4, L.moon[1]],
     ground: [0xc4cedc, 0xd8e0ec, 0x8e9098, 0x6c6a6a, 0xaab2c0, 0xb6bfcc], groundTex: S.groundTex, snowcaps: true, trees: L.trees === 'pine' ? 'snowpine' : L.trees,
-    bush: 0xaab6c4, grass: Math.min(L.grass, 0.2), grassTint: 0xa8b0a0, groundFog: 0xb8c8e0, groundFogK: Math.max(1.2, L.groundFogK * 0.9), particles: 'snow', winter: true };
+    bush: 0xaab6c4, grass: 0, grassTint: 0xa8b0a0, groundFog: 0xb8c8e0, groundFogK: Math.max(1.2, L.groundFogK * 0.9), particles: 'snow', winter: true };
 }
 export function buildWorld(M, quality = 'medium') {
   const HF = M.half || HALF;
@@ -101,10 +101,11 @@ export function buildWorld(M, quality = 'medium') {
   }
   scene.add(moon); scene.add(moon.target);
   W.moon = moon;
+  if (lite) { hemi.intensity *= 1.25; W.amb.intensity *= 3; } // (1.9.0: flat-lit phones: dark wood and iron were plain black)
   if (!lite && realistic()) {
     // realistic: real night contrast. Less flat fill, a stronger moon key, so walls and trees
     // model in light and shadow instead of glowing evenly
-    hemi.intensity *= 0.75; W.amb.intensity *= 0.55; moon.intensity *= 1.45; fill.intensity *= 0.9;
+    hemi.intensity *= 0.75; W.amb.intensity *= 0.55; moon.intensity *= 1.45; fill.intensity *= 1.5;
     // 1.6.0: a low moon (long shadows, lit edges on walls and trunks), cooler and brighter, and less flat fill
     hemi.intensity *= 0.8; W.amb.intensity *= 0.7; moon.intensity *= 1.3; moon.color.lerp(new THREE.Color(0x9fbaff), 0.35);
   }
@@ -301,12 +302,15 @@ export function buildWorld(M, quality = 'medium') {
       frondM.envMapIntensity = 0.3;
       const pScale = t => { const k = t.h / 10.8; const w = Math.max(k, t.r / 0.32) * (0.9 + (t.s - 1) * 0.3); return new THREE.Vector3(w, k * 1.05, w); };
       pines.forEach((list, v) => { const g = pineCards(v + 3, LK.trees === 'snowpine'); inst(g.trunk, barkM, list, pScale); inst(g.leaves, frondM, list, pScale); });
-    } else pines.forEach((list, v) => { const g = pineGeo(v + 3); inst(g.trunk, barkM, list, pineScale); inst(LK.trees === 'snowpine' ? snowify(g.leaves) : g.leaves, needleM, list, pineScale); });
+    } else { // 1.9.0: phones get the same trees with a tenth of the cards (they had paper cones, which also cost more)
+      const frondM = new THREE.MeshLambertMaterial({ map: tex('needles').map, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, color: new THREE.Color(1.9, 1.9, 1.9) });
+      pines.forEach((list, v) => { const g = pineCards(v + 3, LK.trees === 'snowpine', true); const sc = t => { const k = t.h / 10.8, w = Math.max(k, t.r / 0.32) * (0.9 + (t.s - 1) * 0.3); return new THREE.Vector3(w, k * 1.05, w); }; inst(g.trunk, barkM, list, sc); inst(g.leaves, frondM, list, sc); });
+    }
     inst(deadTree.trunk, barkM, deads, t => { const k = t.h / 8; const w = Math.max(k * 0.9, t.r / 0.32); return new THREE.Vector3(w, k, w); });
   }
 
   // ---------- rocks, pebbles, bushes, fallen logs ----------
-  const rockM = mat(0x8a8680, { map: 'rock', rough: 0.95, uvm: 3, tint: 0.1 });
+  const rockM = mat(0xc4bdb2, { map: 'rock', rough: 0.95, photo: false }).clone(); if (lite) { rockM.map = null; rockM.color.setHex(0x5c5a58); } if (LK.winter || LK.snowcaps) snowTop(rockM); // (1.9.0: the mossy scan turned them turquoise at night)
   for (let v = 0; v < 3; v++) {
     const list = M.rocks.filter((_, i) => i % 3 === v);
     inst(rockGeo(v + 1), rockM, list, t => new THREE.Vector3(t.r * 1.15, Math.max(0.5, t.h * 0.75), t.r * 1.15));
@@ -330,12 +334,12 @@ export function buildWorld(M, quality = 'medium') {
   };
   const nBush = Math.round((quality === 'potato' ? 0 : quality === 'low' ? 60 : quality === 'medium' ? 160 : 260) * LK.bushes);
   if (nBush) {
-    const bushM = lite ? new THREE.MeshLambertMaterial({ color: LK.bush, map: ft.map }) : new THREE.MeshStandardMaterial({ color: LK.bush, map: ft.map, roughness: 1 });
-    const deadBushM = mat(0x4a3a2a, { map: 'foliage', rough: 1 });
+    const nt = tex('needles').map, bw = !!LK.winter || LK.trees === 'snowpine', bushM = lite ? new THREE.MeshLambertMaterial({ map: nt, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, color: new THREE.Color(2.2, 2.2, 2.2) }) : new THREE.MeshStandardMaterial({ map: nt, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95 }); bushM.envMapIntensity = 0.3;
+    const deadBushM = bushM;
     const list = scatter(nBush, 0.9), outer = scatter(Math.floor(nBush * 0.6), 0, false);
-    inst(bushGeo(1), bushM, list.filter((_, i) => i % 3 !== 0), t => new THREE.Vector3(t.s, t.s * 0.8, t.s), false);
-    inst(bushGeo(2), deadBushM, list.filter((_, i) => i % 3 === 0), t => new THREE.Vector3(t.s * 0.8, t.s * 0.6, t.s * 0.8), false);
-    inst(bushGeo(3), bushM, outer, t => new THREE.Vector3(t.s * 1.4, t.s * 1.1, t.s * 1.4), false);
+    inst(bushGeo(1, bw), bushM, list.filter((_, i) => i % 3 !== 0), t => new THREE.Vector3(t.s, t.s * 0.8, t.s), false);
+    inst(bushGeo(2, bw, true), deadBushM, list.filter((_, i) => i % 3 === 0), t => new THREE.Vector3(t.s * 0.8, t.s * 0.6, t.s * 0.8), false);
+    inst(bushGeo(3, bw), bushM, outer, t => new THREE.Vector3(t.s * 1.4, t.s * 1.1, t.s * 1.4), false);
     const pebbles = scatter(nBush * 2, 0.3).map(t => ({ ...t, s: R.range(0.08, 0.22) }));
     inst(rockGeo(5), rockM, pebbles, t => new THREE.Vector3(t.s, t.s * 0.7, t.s), false);
     const logs = scatter(Math.floor(nBush / 20), 2).map(t => ({ ...t, y: 0.18 }));
@@ -525,13 +529,13 @@ export function updateWorld(W, M, S, t, dt, follow) {
     o.bulbs.forEach((b, k) => { b.material.emissiveIntensity = (k < lit ? (gs.done ? 3.5 : 1.6 + Math.sin(t * 30 + k) * 0.6) : 0) * (1 - (W.darkK || 0) * 0.95); });
     const L = W.genLights[i];
     const dk = W.darkK || 0;
-    const target = (gs.done ? 9 : gs.n > 0 ? 0.6 + Math.random() * 0.8 * gs.p : 0) * (1 - dk * 0.95);
+    const target = (gs.done ? 9 : gs.n > 0 ? 2.2 + Math.random() * 0.9 * gs.p : 0.5 + gs.p) * (1 - dk * 0.95);
     L.intensity += (target - L.intensity) * Math.min(1, dt * 6);
     W.gens[i].position.x = M.gens[i].x + (gs.n > 0 ? (Math.random() - 0.5) * 0.008 : 0);
   }
   for (let i = 0; i < M.cages.length; i++) {
     const u = W.cages[i].userData, who = S.cages[i];
-    u.ring.material.emissiveIntensity = who != null ? 2 + Math.sin(t * 4) * 1 : 0;
+    u.ring.material.emissiveIntensity = who != null ? 0.5 + Math.sin(t * 4) * 0.25 : 0;
     // the Entity's legs rise in the struggle phase and plunge when it claims someone
     const hp = who != null ? S.players.find(p => p.id === who) : null;
     const want = hp && hp.stage >= 2 ? 1 : 0;

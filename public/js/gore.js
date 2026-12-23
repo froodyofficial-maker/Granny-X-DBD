@@ -16,7 +16,7 @@ float gN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
 `;
 // Each wound: uW = centre (rig rest space, metres) + radius; uC = gash direction + half length; uX = fresh, drip length,
 // gash width, seed. Everything is computed from the rest-pose position of the surface, so the blood moves with the body.
-const BODY_VS_HEAD = 'varying vec3 vGoreP;\n';
+const BODY_VS_HEAD = 'varying vec3 vGoreP; uniform mat4 uGM;\n';
 const BODY_FS_HEAD = `varying vec3 vGoreP;
 uniform vec4 uGW[${N}]; uniform vec4 uGC[${N}]; uniform vec4 uGX[${N}]; uniform float uGAll;
 ${NOISE}
@@ -69,29 +69,31 @@ export function bloodBody(R) {
   if (!R || !R.meshes || !R.meshes.length || R.gore) return null;
   // rest-pose joint positions, in the rig's own space (the space the merged body geometry was built in)
   R.root.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(R.root.matrixWorld).invert(), jp = {};
-  for (const [k, j] of Object.entries(R.j || {})) if (j && j.isObject3D) jp[k] = j.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
+  const inv = new THREE.Matrix4().copy(R.root.matrixWorld).invert(), jp = {}, jq = {};
+  for (const [k, j] of Object.entries(R.j || {})) if (j && j.isObject3D) { jp[k] = j.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv); if (R.human) jq[k] = j.getWorldQuaternion(new THREE.Quaternion()); }
   const U = {
-    uGW: { value: Array.from({ length: N }, () => new THREE.Vector4()) },
-    uGC: { value: Array.from({ length: N }, () => new THREE.Vector4()) },
-    uGX: { value: Array.from({ length: N }, () => new THREE.Vector4()) },
+    uGW: { value: Array.from({ length: N }, () => new THREE.Vector4(0, 0, 0, 0)) },
+    uGC: { value: Array.from({ length: N }, () => new THREE.Vector4(0, 0, 0, 0)) },
+    uGX: { value: Array.from({ length: N }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uGAll: { value: 0 },
+    uGM: { value: R.goreM || new THREE.Matrix4() }, // (1.9.0: mesh space -> rig space at rest, for the human models)
   };
   for (const mesh of R.meshes) {
-    if (!mesh.isSkinnedMesh || !mesh.material || Array.isArray(mesh.material) || !mesh.material.isMeshStandardMaterial) continue;
-    const m = mesh.material = mesh.material.clone();
+    if (!mesh.isSkinnedMesh || !mesh.material || Array.isArray(mesh.material) || !(mesh.material.isMeshStandardMaterial || (R.human && mesh.material.isMeshLambertMaterial))) continue;
+    const tint = mesh.material.userData.tint, key0 = tint ? '-tint' : '', m = mesh.material = mesh.material.clone(); m.userData.tint = tint;
     m.onBeforeCompile = sh => {
+      if (tint) tint(sh);
       Object.assign(sh.uniforms, U);
-      sh.vertexShader = BODY_VS_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGoreP = position;');
+      sh.vertexShader = BODY_VS_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGoreP = (uGM * vec4(position, 1.0)).xyz;');
       sh.fragmentShader = BODY_FS_HEAD + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + BODY_COLOR)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + BODY_ROUGH);
     };
-    m.customProgramCacheKey = () => 'gdbd-gore-body';
+    m.customProgramCacheKey = () => 'gdbd-gore-body' + key0;
   }
   const W = [];
   const G = R.gore = {
-    jp, U, W,
+    jp, jq, U, W,
     // add a wound at a rest-space point: r radius, cut = { dir, len, w } for an open gash
     add(at, r = 0.08, o = {}) {
       let slot = W.length < N ? W.length : W.reduce((b, w, i) => (w.age > W[b].age ? i : b), 0);
@@ -138,7 +140,7 @@ export function hitWound(G, a, heavy = false) {
 }
 // near a joint (bites, the hook, the trap)
 export function jointWound(G, joint, off, r, o) {
-  const p = (G.jp[joint] || new THREE.Vector3()).clone().add(off);
+  const p = (G.jp[joint] || new THREE.Vector3()).clone().add(G.jq && G.jq[joint] ? off.clone().applyQuaternion(G.jq[joint]) : off);
   return G.add(p, r, o);
 }
 

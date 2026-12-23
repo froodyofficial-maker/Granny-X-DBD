@@ -30,7 +30,6 @@
     <div class="m-grain"></div>
     <header class="logo">
       <h1 class="logo-imgs" aria-label="Granny × Dead by Daylight"><span class="lg-granny"></span><i class="x-mark">×</i><span class="lg-dbd"></span></h1>
-      <p>You have one night. She hears everything.</p>
     </header>
 
     <nav id="mainnav" class="mainnav">
@@ -169,13 +168,14 @@
           <div class="field"><label>Graphics quality</label>
             <div class="seg" id="set-quality"><button data-v="potato">Very Low</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div>
             <p class="hint" id="set-quality-hint"></p></div>
-          <details class="field adv-gfx" id="set-adv"><summary>Advanced graphics <span class="hint-inline">(each one overrides the quality preset · changes apply from the next match · turn on the FPS counter to see what each costs)</span></summary>
+          <details class="field adv-gfx" id="set-adv"><summary>Advanced graphics <span class="hint-inline">(from the next match)</span></summary>
             <div class="adv-grid"><label>Resolution<select data-gfx="res"><option value="">Preset</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label><label>Anti-aliasing<select data-gfx="aa"><option value="">Preset</option><option value="0">Off</option><option value="2">2x</option><option value="4">4x</option></select></label><label>Shadows<select data-gfx="shadow"><option value="">Preset</option><option value="0">Off</option><option value="1024">Medium</option><option value="2048">High</option></select></label><label>Lamp lights (real lights on the map)<select data-gfx="lights"><option value="">Preset</option><option value="0">None</option><option value="2">2</option><option value="4">4</option><option value="6">6</option></select></label><label>Reflections (night sky on surfaces)<select data-gfx="reflect"><option value="">Preset</option><option value="0">Off</option><option value="0.5">Low</option><option value="1">Normal</option><option value="1.5">Strong</option></select></label><label>Glow around lights (bloom)<select data-gfx="bloom"><option value="">Preset</option><option value="0">Off</option><option value="0.25">Soft</option><option value="0.4">Normal</option><option value="0.65">Strong</option></select></label><label>Moon rays<select data-gfx="rays"><option value="">Preset</option><option value="off">Off</option><option value="on">On</option></select></label><label>Lamp beams in the mist<select data-gfx="beams"><option value="">Preset</option><option value="off">Off</option><option value="on">On</option></select></label><label>Ground fog<select data-gfx="fog"><option value="">Preset</option><option value="0">Off</option><option value="1">Light</option><option value="2">Full</option></select></label><label>Grass<select data-gfx="grass"><option value="">Preset</option><option value="0">Off</option><option value="1200">Low</option><option value="4500">Medium</option><option value="8000">High</option></select></label></div>
             <button class="btn small" id="set-adv-reset">Reset all to the preset</button></details>
           <div class="field"><label>Visual style</label>
             <div class="seg" id="set-style"><button data-v="realistic">Realistic</button><button data-v="classic">Classic</button></div>
             <p class="hint" id="set-style-hint"></p></div>
           <label class="check"><input type="checkbox" id="set-dynres"> Dynamic resolution (keeps the frame rate smooth on slower devices)</label>
+          <label class="check pc-only"><input type="checkbox" id="set-afs"> Fullscreen when the game starts (F11 switches)</label>
           <label class="check"><input type="checkbox" id="set-fps"> Show FPS counter</label>
           <label class="check"><input type="checkbox" id="set-mtimer"> Show match timer (top right)</label>
           <label class="check"><input type="checkbox" id="set-lb"> Show me on the online leaderboard (name, level, kills, escapes, collectables)</label>
@@ -281,6 +281,20 @@
               <h3>Levels, sidekicks and seasons</h3>
               <p>Every character levels up on their own: each level gives a stat point to spend in <b>Loadout</b>. Killers can bring <b>The Child of Slendrina</b> (Store &gt; Sidekicks): it crawls after you and shrieks when it sees a survivor nearby. <b>Progress</b> shows your ranks and the Season Pass. <b>Two Killers</b> is 2 vs 8.</p>
               <h3>Credits</h3>
+              <p class="hint">Survivors and motion capture: Microsoft Rocketbox Avatar Library, © 2020 Microsoft, MIT licence. Sound effects: recordings from OpenGameArt.org released as CC0.</p>
+              <details class="hint"><summary>Rocketbox licence text</summary>MIT License<br><br>Copyright (c) 2020 Microsoft<br><br>Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:<br><br>The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.<br><br>THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</details>
               <p class="hint">Angeline model: "Angeline Unity" by A_Forogotten_Studio (sketchfab.com/A_Forogotten_Studio), licensed CC BY 4.0. Tamed Crow model: "Granny granny 3 crow dvloper" by Gsjeijenjd (sketchfab.com/Gsjeijenjd), licensed CC BY 4.0. Tamed Crow and Sawed-Off: community ideas. Item add-ons idea (and the UV Torch) by Ommm and WolfSpider. 1.5.1 ideas from the community: continuous outlines, sound variety, the backup file and the Pepper Spray by Ommm; hooked survivors dying when nobody can save them, and generators that show their progress and spark after a kick, by WolfSpider. Outfit: "GRANNY 3 GRANDPA THUG" by Dark Phantom Thunderball (Sigma Grandpa); Victim's Car: "DVloper - Granny's Car (Official Model)" by danielthesecond; all on Sketchfab, CC BY 4.0. Slendrina's Father model: "SlenderMan" by Voidircel (sketchfab.com/teethisyum), licensed CC BY 4.0. Teddy model: "Teddy" by iskaa! (sketchfab.com/iskaalovely), licensed CC BY 4.0. Slendrina: The Forest map from DVloper's game. Nosferatu model: "Nosferatu Trailer version/Slendrina The Forest" by Mr.Prizz (sketchfab.com/Rodolfoisreal1423), licensed CC BY 4.0. The Child of Slendrina model: "DVloper - Slendrina's Child (Official Model)" by danielthesecond (sketchfab.com/danielthesecond), licensed CC BY 4.0. Fan-made: Granny, Grandpa, Slendrina, Angeline and Spider Mom are characters by DVloper; Dead by Daylight is by Behaviour Interactive. Not affiliated with or endorsed by either.</p>
             </div>
           </div>

@@ -449,7 +449,6 @@ export class Game {
     this.role = me ? me.role : 'survivor';
     if (this.role === 'killer' && !isTpv(me)) this.setupKillerView(me);
     this.buildStaticHUD(S);
-    sound.ambience(true);
     this.onResize();
   }
   // first-person weapon and swing trail for a killer
@@ -930,7 +929,7 @@ export class Game {
       // footsteps for myself
       const moved = Math.hypot(me.x - px, me.z - pz);
       this.myStep = (this.myStep || 0) + moved;
-      if (this.myStep > (sprint ? 1.6 : 1.2) && !(me.cr) && !has(me, 'hushed')) { this.myStep = 0; sound.play('step', me.x, me.z, { run: sprint, vol: me.role === 'killer' ? 0.35 : 0.18 }); }
+      if (this.myStep > (sprint ? 1.6 : 1.2) && !(me.cr) && !has(me, 'hushed')) { this.myStep = 0; sound.play('step', me.x, me.z, { run: sprint, surf: this.groundAt(me.x, me.z, me.fl), rate: me.role === 'killer' ? 0.86 : 1, vol: me.role === 'killer' ? 0.35 : 0.18 }); }
     }
     if (!this.isHost) {
       this.me = { x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch, vault: me.vault, mv: me.mv, cr: me.cr, hop: me.hop, fl: me.fl || 0, sp: me.sp };
@@ -1073,7 +1072,7 @@ export class Game {
       // footsteps of others
       if (!local && p.mv && !p.cr && !(p.role === 'killer' && (p.char === 'wisp' || p.char === 'slimer' || p.char === 'chucky'))) {
         c.step += c.spd * dt;
-        if (c.step > (p.role === 'killer' ? 1.5 : 1.3)) { c.step = 0; if (!has(p, 'hushed')) sound.play('step', c.x, c.z, { run: p.mv === 2, vol: p.role === 'killer' ? 0.5 : 0.25 }); }
+        if (c.step > (p.role === 'killer' ? 1.5 : 1.3)) { c.step = 0; if (!has(p, 'hushed')) sound.play('step', c.x, c.z, { run: p.mv === 2, surf: this.groundAt(c.x, c.z, p.fl), rate: p.role === 'killer' ? 0.86 : 1, vol: p.role === 'killer' ? 0.5 : 0.25 }); }
       }
       // animation state
       let anim = 'idle', y = 0;
@@ -1121,6 +1120,7 @@ export class Game {
       const flashOn = p.role === 'survivor' && p.st === 'ok' && !p.act && p.flash > 0 && (p.item || 'flashlight') === 'flashlight' && (local ? !!this.flashHeld : p.flashOn);
       st.flash = flashOn;
       animate(R, st, dt);
+      if (R.lod && R.root.visible) R.lod(R.root.position.distanceTo(this.camera.position));
       if (p.sawed && !c.sawn) { c.sawn = true; sawOffGun(R.root); } // (1.6.0: Sawed-Off: the barrel gets short)
       // placement
       R.root.position.set(c.x, y + c.lift + c.h, c.z);
@@ -1352,6 +1352,10 @@ export class Game {
 
   // 1.7.0: the blood on a survivor's body follows what happens to them: hits open gashes (the 'hit' event), the hook goes
   // through the shoulder, healing leaves dried stains, someone injured whose hit we never saw (joined late) still bleeds
+  // 1.9.0: the ground under a step, and whether a spot is inside a building
+  indoorsAt(x, z) { return !!(this.M.isIndoors && this.M.isIndoors(x, z)); }
+  snowy() { return this.M.mapId === 'xmas' || this.M.map === 'xmas' || !!(this.W.fx && this.W.fx.snow); }
+  groundAt(x, z, fl) { return fl > 0 || this.indoorsAt(x, z) ? 'wood' : this.snowy() ? 'snow' : this.M.map === 'city' || this.M.mapId === 'city' ? 'stone' : 'grass'; }
   bodyGore(p, c, dt) {
     const G = c.rig.gore, prev = c.goreSt;
     const st = p.st + (p.hp === 1 ? '1' : '2');
@@ -1641,6 +1645,7 @@ export class Game {
       if (d < R && levelsMeet(K, me) && !losBlocked(this.M, me.x, me.z, K.x, K.z, 1.2)) st = Math.max(st, (1 - d / R) * 0.55 + (me.sta || 0) / KILLERS.father.feature.need * 0.45);
     }
     this.staticK = (this.staticK || 0) + (st - (this.staticK || 0)) * Math.min(1, dt * 5);
+    sound.noiseLoop(this.staticK > 0.02 ? Math.min(1, this.staticK) : 0);
     let ov = this.staticEl;
     if (!ov && this.staticK > 0.02) { ov = this.staticEl = document.getElementById('staticov') || document.createElement('div'); ov.id = 'staticov'; document.body.appendChild(ov); }
     if (ov) { ov.style.opacity = this.staticK > 0.02 ? Math.min(0.85, this.staticK).toFixed(2) : '0'; ov.style.backgroundPosition = `${(Math.random() * 200) | 0}px ${(Math.random() * 200) | 0}px`; }
@@ -2324,7 +2329,7 @@ export class Game {
       } else if (!killerView) {
         if (p.disguise && has(me, 'exorcist') && dist(p, me) < 20) col = 0xb06aff; // Exorcist: Chucky inside a survivor
         else if (lookRole(p) === 'survivor') {
-          const far = dist(p, me) > 6 || me.st === 'dead' || me.st === 'out';
+          const far = dist(p, me) > 9 || me.st === 'dead' || me.st === 'out';
           col = !far ? null : p.st === 'caged' || p.st === 'exec' ? 0xff4a3a : p.st === 'down' ? 0xffa030 : p.st === 'carried' ? 0xff7030 : p.st === 'ok' ? 0xe8d8a0 : null;
           // (on another floor of the house, a teammate's outline would just hang in the air)
           if (col != null && this.M.stairs && !levelsMeet(p, me) && me.st !== 'dead' && me.st !== 'out') col = null;
@@ -2339,7 +2344,7 @@ export class Game {
       const gs = S.gens[i], a = this.W.gens[i].userData.aura, g = this.M.gens[i];
       let on = false, col = 0xffe8a0;
       if (killerView) { if (gs.n > 0 && !gs.done) { on = true; col = 0xffd040; } } // the killer always knows which generators are being repaired
-      else if (!gs.done && !S.gatesPowered && !(S.dark > 0) && S.mode !== 'dark') { on = Math.hypot(g.x - me.x, g.z - me.z) > 6; col = gs.reg ? 0xff6040 : 0xffe8a0; }
+      else if (!gs.done && !S.gatesPowered && !(S.dark > 0) && S.mode !== 'dark') { on = Math.hypot(g.x - me.x, g.z - me.z) > 10; col = gs.reg ? 0xff6040 : 0xffe8a0; }
       // (the generators are on the ground: from an upper floor of the house their outlines only float in the air)
       if (on && this.M.stairs && (me.fl || 0) !== 0) on = false;
       a.visible = on; if (on) this.auraOn(a, col);
@@ -2373,6 +2378,10 @@ export class Game {
       for (const s of S.players) if (s.role === 'survivor' && s.st === 'ok' && dist(s, me) < 14 && !losBlocked(this.M, me.x, me.z, s.x, s.z)) chase = Math.max(chase, 0.6);
     }
     sound.terror(intensity, chase);
+    // 1.9.0: what is between you and a sound, the room you're in, the air round it (a few times a second)
+this.earX = me.x; this.earZ = me.z;
+    sound.occ ||= null; if (this.occFor !== this.M) { this.occFor = this.M; const M = this.M; sound.occ = (x, z) => { const inA = this.indoorsAt(this.earX, this.earZ), inB = this.indoorsAt(x, z); return losBlocked(M, this.earX, this.earZ, x, z) ? (inA !== inB ? 0.8 : 0.45) : inA !== inB ? 0.3 : 0; }; }
+    if ((this.ambT = (this.ambT || 0) - 1) <= 0) { this.ambT = 15; sound.space(this.indoorsAt(me.x, me.z) || me.fl > 0); sound.ambience(true, { snow: this.snowy() }); }
     this.terrorI = intensity;
     sound.gens(this.M.gens.map((g, i) => ({ x: g.x, z: g.z, rep: S.gens[i].n > 0, done: S.gens[i].done })));
   }
@@ -2554,7 +2563,7 @@ export class Game {
         case 'pounce-hit': sound.play('hit', e.x, e.z); this.blood.spawn(e.x, 1.0, e.z, 45, 0x6a0303, 3, 1.2, -9.8, 1.2); if (e.id === this.myId) { this.shake = 0.9; this.flash = 0.5; this.feed(((this.S.players.find(q => q.id === e.by) || {}).char === 'nosferatu' ? 'Nosferatu leapt on you!' : 'Chucky pounced on you!'), 'big'); } break;
         case 'pounce-wall': sound.play('thud', e.x, e.z); this.sparks.spawn(e.x, 0.6, e.z, 12, 0xffffff, 2, 0.4, -6); if (e.id === this.myId) { this.shake = 0.7; this.feed('You slammed into a wall.'); } break;
         case 'pounce-land': sound.play('thud', e.x, e.z); break;
-        case 'bearset': sound.play('click', e.x, e.z); if (e.id === this.myId) this.feed('Bear trap set.'); break;
+        case 'bearset': sound.play('trapset', e.x, e.z); if (e.id === this.myId) this.feed('Bear trap set.'); break;
         case 'bearfail': if (e.id === this.myId) this.feed('No room for a trap here.'); break;
         case 'haunt': {
           this.smoke.spawn(e.x, 1, e.z, 22, 0x101418, 1.1, 2, 0.5, 1); sound.play('fade', e.x, e.z, { on: true });
@@ -2588,9 +2597,9 @@ export class Game {
         }
         case 'cursed': if (e.id === this.myId) { this.feed('You looked at her. You are Cursed.', 'big'); this.shake = 0.3; } break;
         case 'doomed': if (e.id === this.myId) { this.feed('The curse is complete: her next hit puts you down.', 'big'); this.flash = 0.4; sound.play('whisper', undefined, undefined, { vol: 1 }); } else if (e.by === this.myId) this.feed(name(e.id) + ' is fully Cursed: one hit puts them down.'); break;
-        case 'bearclose': sound.play('thunk', e.x, e.z); break;
+        case 'bearclose': sound.play('trap', e.x, e.z); break;
         case 'bearsnap': {
-          sound.play('thunk', e.x, e.z); sound.play('scream', e.x, e.z, { pitch: pitchOf(e.id), len: 1.2 });
+          sound.play('trap', e.x, e.z); sound.play('scream', e.x, e.z, { pitch: pitchOf(e.id), len: 1.2 });
           this.blood.spawn(e.x, 0.3, e.z, 40, 0x6a0303, 2.2, 0.8, -9.8, 1); if (this.decals) this.decals.add(e.x, e.z, 0.7, 0);
           const bm = this.bearMeshes && [...this.bearMeshes.values()].find(m => Math.hypot(m.position.x - e.x, m.position.z - e.z) < 0.2);
           { const g = makeExecTrap(), tp = S && playerById(S, e.id); g.position.set(e.x, (tp && tp.fl ? heightAt(this.M, tp) : 0) + 0.02, e.z); g.rotation.y = bm ? bm.rotation.y : 0; this.scene.add(g); (this.snapTraps ||= []).push({ g, t: 0 }); }
@@ -2674,7 +2683,7 @@ export class Game {
         case 'fstep-end': {
           const kc = this.chars.get(e.id); if (kc) { kc.rig.setOpacity && kc.rig.setOpacity(1); kc.x = e.x; kc.z = e.z; }
           this.smoke.spawn(e.x, 1.3, e.z, 22, 0x060606, 1.4, 1.2, 0.3, 1);
-          if (e.to === this.myId) { sound.play('scream', e.x, e.z, { pitch: 0.7, len: 0.5 }); this.staticK = 1; this.shake = 0.4; }
+          if (e.to === this.myId) { sound.play('spotted'); this.staticK = 1; this.shake = 0.4; }
           break;
         }
         case 'teddy': sound.play('whisper', e.x, e.z, { pitch: 1.6 }); break;

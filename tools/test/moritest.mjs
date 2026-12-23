@@ -9,7 +9,7 @@ const FS = fl ? JSON.parse(fl) : [0.05, 0.2, 0.35, 0.5, 0.58, 0.68, 0.78, 0.9, 0
 const MIME = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ktx2': 'image/ktx2', '.wasm': 'application/wasm' };
 const srv = http.createServer(async (q, r) => { let u = decodeURIComponent(q.url.split('?')[0]); try { const b = await readFile(join(ROOT, u)); r.writeHead(200, { 'content-type': MIME[extname(u)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
 const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
-const ctx = await br.newContext({ viewport: { width: 1280, height: 720 } });
+const ctx = await br.newContext({ viewport: { width: +(process.env.VW || 960), height: +(process.env.VH || 540) } });
 await ctx.addInitScript(k => {
   if (k === 'father') window.__now = Date.UTC(2026, 11, 3);
   localStorage.setItem('gdbd_profile', JSON.stringify({ seen: { intro: true, help: true, tut: true }, killer: { char: k, perks: [] }, survivor: { char: 'mara', perks: [] }, stats: { embers: 1000, matches: 3, escapes: 1, kills: 2 }, owned: { ['k:' + k]: true }, readInbox: {} }));
@@ -30,7 +30,7 @@ const info = await pg.evaluate(async () => {
   s.bots.update = () => {};
   const v = S.players.find(p => p.role === 'survivor');
   for (const o of S.players) if (o.role === 'survivor' && o !== v) { o.x = me.x + 30; o.z = me.z + 30; }
-  v.st = 'down'; v.stage = 2; v.hp = 0; v.bleed = 200; v.fl = me.fl; v.sp = me.sp; v.x = me.x + Math.sin(me.yaw) * 1.0; v.z = me.z + Math.cos(me.yaw) * 1.0; v.tp++;
+  if (window.__spot) {} v.st = 'down'; v.stage = 2; v.hp = 0; v.bleed = 200; v.fl = me.fl; v.sp = me.sp; v.x = me.x + Math.sin(me.yaw) * 1.0; v.z = me.z + Math.cos(me.yaw) * 1.0; v.tp++;
   for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 30)); }
   g.send({ t: 'act', a: 'execute', id: v.id });
   for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 30)); if (me.act && me.act.k === 'execute') break; }
@@ -41,10 +41,12 @@ const frames = await pg.evaluate(async FS => {
   const s = window.__nb.session, g = s.game, S = s.sim.S, me = S.players.find(p => p.id === g.myId);
   const T = (window.__nb.RULES_EXEC || 6.2);
   s.sim.update = () => {}; // drive the execution's clock by hand
+  const cr = g.composer && g.composer.render, rr = g.renderer.render, draw = on => { if (g.composer) g.composer.render = on ? cr : () => {}; g.renderer.render = on ? rr : () => {}; }; // (only the kept frames are drawn)
   const out = []; let cur = me.act ? me.act.t / T : 0;
   for (const f of FS) {
+    draw(false);
     while (cur < f) { cur = Math.min(f, cur + (+window.__step || 0.025)); if (me.act) me.act.t = cur * T; g.frame(1 / 30); }
-    for (let i = 0; i < 4; i++) g.frame(1 / 30);
+    for (let i = 0; i < 4; i++) g.frame(1 / 30); draw(true); g.frame(1 / 30);
     out.push(g.renderer.domElement.toDataURL('image/jpeg', 0.85));
   }
   return out;

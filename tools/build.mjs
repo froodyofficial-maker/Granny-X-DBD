@@ -41,12 +41,14 @@ html = html.replace(/<link rel="stylesheet" href="css\/style.css">/, () => `<sty
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '');
 const peer = (await readFile(join(pub, 'vendor/peerjs.min.js'), 'utf8')).replace(/<\/script/gi, '<\\/script');
 // the Foreman's rigged model as base64 in an inert tag placed before the game script (read by foremanGlb.js)
-const extraGlb = ['ghosttrap', 'granny_map', 'granny1_map', 'slendrina', 'angeline', 'nosferatu', 'forest_map', 'freddy', 'grandpa_thug', 'victim_car', 'slenderman', 'teddy', 'granny', 'granny_anims', 'grandpa', 'spidermom', 'slendrina_child', 'beartrap', 'taser', 'monster_can', 'phone_case', 'crow'].filter(n => existsSync(join(pub, 'models/' + n + '.glb'))).map(n => `<script id="nb-${n}-glb" type="application/octet-stream">${readFileSync(join(pub, 'models/' + n + '.glb')).toString('base64')}</script>\n`).join('');
+const extraGlb = ['h_mara', 'h_eli', 'h_june', 'h_tomas', 'h_civ1', 'h_civ2', 'h_civ3', 'h_civ4', 'granny_map', 'granny1_map', 'slendrina', 'angeline', 'nosferatu', 'forest_map', 'freddy', 'grandpa_thug', 'victim_car', 'slenderman', 'teddy', 'granny', 'granny_anims', 'grandpa', 'spidermom', 'slendrina_child', 'beartrap', 'taser', 'monster_can', 'phone_case', 'crow'].filter(n => existsSync(join(pub, 'models/' + n + '.glb'))).map(n => `<script id="nb-${n}-glb" type="application/octet-stream">${readFileSync(join(pub, 'models/' + n + '.glb')).toString('base64')}</script>\n`).join('');
 // 1.5.1: the menu music (audio.js reads #nb-music-mp3 when there is no audio/ folder next to the page)
 const musicTag = existsSync(join(pub, 'audio/menu.mp3')) ? `<script id="nb-music-mp3" type="application/octet-stream">${readFileSync(join(pub, 'audio/menu.mp3')).toString('base64')}</script>\n` : '';
 // 1.5.3: Granny's House background music (#nb-granny3-mp3)
 // (1.6.0: and the GTA VI theme's menu music, audio/vitheme.mp3, when it's there)
 const musicTag2 = ['granny3', 'vitheme', 'xmas'].filter(n => existsSync(join(pub, 'audio/' + n + '.mp3'))).map(n => `<script id="nb-${n}-mp3" type="application/octet-stream">${readFileSync(join(pub, 'audio/' + n + '.mp3')).toString('base64')}</script>\n`).join('');
+// 1.9.0: the sound bank and the survivors' motion capture (audio.js #nb-sfx-bin, human.js #nb-human_anims-bin)
+const binTag = [['sfx', 'audio/sfx.bin'], ['human_anims', 'models/human_anims.bin']].map(([id, f]) => `<script id="nb-${id}-bin" type="application/octet-stream">${readFileSync(join(pub, f)).toString('base64')}</script>\n`).join('');
 // the map vote cards' pictures (the exe / apk have no img/ folder next to the page)
 const mapImgs = Object.fromEntries(['granny', 'granny1', 'forest', 'xmas'].filter(n => existsSync(join(pub, 'img/maps/' + n + '.jpg'))).map(n => [n, 'data:image/jpeg;base64,' + readFileSync(join(pub, 'img/maps/' + n + '.jpg')).toString('base64')]));
 const mapImgTag = `<script>window.__MAPIMG=${JSON.stringify(mapImgs)}</script>\n`;
@@ -57,7 +59,7 @@ const texFiles = {};
 if (existsSync(join(pub, 'tex'))) for (const d of readdirSync(join(pub, 'tex'))) { const dir = join(pub, 'tex', d); try { for (const f of readdirSync(dir)) if (f.endsWith('.ktx2')) texFiles['tex/' + d + '/' + f] = readFileSync(join(dir, f)).toString('base64'); } catch {} }
 for (const f of ['basis_transcoder.js', 'basis_transcoder.wasm']) { const p = join(pub, 'vendor/three/addons/libs/basis', f); if (existsSync(p)) texFiles['basis/' + f] = readFileSync(p).toString('base64'); }
 const texTag = Object.keys(texFiles).length ? `<script id="nb-tex" type="application/json">${JSON.stringify(texFiles)}</script>\n` : '';
-const withModel = html.replace(/<script type="module" src="js\/main.js"><\/script>/, () => `${extraGlb}${musicTag}${musicTag2}${mapImgTag}${texTag}<script>${peer}</script>\n<script>${js}</script>`);
+const withModel = html.replace(/<script type="module" src="js\/main.js"><\/script>/, () => `${extraGlb}${binTag}${musicTag}${musicTag2}${mapImgTag}${texTag}<script>${peer}</script>\n<script>${js}</script>`);
 // the web build stays small: it fetches public/models/foreman.glb instead of embedding it
 const web = html.replace(/<script type="module" src="js\/main.js"><\/script>/, () => `<script>${peer}</script>\n<script>${js}</script>`);
 const note = `<title>Granny x DBD</title>\n  <!-- Built file: everything is inlined. Source lives in public/. -->\n  <script>window.__NB_BUILT__=${Date.now()}</script>`;

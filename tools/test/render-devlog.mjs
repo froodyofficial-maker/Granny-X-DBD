@@ -15,7 +15,7 @@ const srv = http.createServer(async (q, r) => {
 const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
 const pg = await br.newPage({ viewport: { width: 640, height: 360 } });
 pg.on('pageerror', e => console.log('err', e.message)); pg.on('console', m => { if (m.type() === 'error') console.log('console', m.text()); });
-await pg.goto(`http://localhost:${srv.address().port}/public/__p.html`); await pg.waitForFunction(() => window.ready, null, { timeout: 60000 });
+await pg.goto(`http://localhost:${srv.address().port}/public/__p.html`); await pg.waitForFunction(() => window.ready, null, { timeout: 20000 });
 await pg.evaluate(() => window.setup());
 if (process.env.FRAMES) {
   // a video: FRAMES=n [FROM=k] OUTDIR=dir: window.frame(i) for each frame (the page turns i into a time), saved as f0000.jpg...
