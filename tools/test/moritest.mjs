@@ -10,14 +10,13 @@ const MIME = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css
 const srv = http.createServer(async (q, r) => { let u = decodeURIComponent(q.url.split('?')[0]); try { const b = await readFile(join(ROOT, u)); r.writeHead(200, { 'content-type': MIME[extname(u)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
 const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
 const ctx = await br.newContext({ viewport: { width: +(process.env.VW || 960), height: +(process.env.VH || 540) } });
-await ctx.addInitScript(k => {
+await ctx.addInitScript(([k, Q]) => {
   if (k === 'father') window.__now = Date.UTC(2026, 11, 3);
   localStorage.setItem('gdbd_profile', JSON.stringify({ seen: { intro: true, help: true, tut: true }, killer: { char: k, perks: [] }, survivor: { char: 'mara', perks: [] }, stats: { embers: 1000, matches: 3, escapes: 1, kills: 2 }, owned: { ['k:' + k]: true }, readInbox: {} }));
-  localStorage.setItem('gdbd_settings', JSON.stringify({ quality: window.process_q || 'medium', name: 'Tester', lb: false }));
+  localStorage.setItem('gdbd_settings', JSON.stringify({ quality: Q, name: 'Tester', lb: false }));
   window.__nbMqtt = ['ws://127.0.0.1:1'];
-}, killer);
+}, [killer, process.env.Q || 'medium']);
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (/error/i.test(m.type()) && !/WebSocket|404/.test(m.text())) errs.push(m.text().slice(0, 200)); });
-await pg.addInitScript(`window.process_q = ${JSON.stringify(process.env.Q || 'medium')};`);
 await pg.goto(`http://localhost:${srv.address().port}/public/index.html`);
 await pg.waitForFunction(() => window.__nb && document.querySelector('#mainnav button'), null, { timeout: 120000 });
 await pg.waitForTimeout(4000);
@@ -34,7 +33,7 @@ const info = await pg.evaluate(async () => {
   for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 30)); }
   g.send({ t: 'act', a: 'execute', id: v.id });
   for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 30)); if (me.act && me.act.k === 'execute') break; }
-  return { char: me.char, act: me.act && me.act.k, vst: v.st };
+  return { q: g.settings.quality, lite: !g.sheets, char: me.char, act: me.act && me.act.k, vst: v.st };
 });
 console.log(JSON.stringify(info));
 const frames = await pg.evaluate(async FS => {

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { makeKiller, makeSurvivor, animate } from './models.js';
 import { MORI, moriShot } from './mori.js';
 import { Game, Particles, BloodDrops, makeExecTrap } from './game.js';
-import { Gibs, BloodDecals } from './gore.js';
+import { Gibs, BloodDecals, BloodSheets } from './gore.js';
 import { tex } from './textures.js';
 import { RULES, SURVIVORS } from './config.js';
 import { sound } from './audio.js';
@@ -20,7 +20,7 @@ export function openMoriView(el, killer, victimChar = 'mara', skin = {}, onLine 
   if (own) { r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; }
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 21 / 9, 0.03, 80);
   sc.background = new THREE.Color(0x07080c); sc.fog = new THREE.FogExp2(0x0b0d12, 0.075);
-  sc.add(new THREE.HemisphereLight(0x5a6a8a, 0x120c0a, 0.9));
+  sc.add(new THREE.HemisphereLight(0x6a7c9e, 0x1c1410, 1.7));
   const moon = new THREE.DirectionalLight(0xb8c8ff, 2.2); moon.position.set(-6, 9, 4); moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024);
   Object.assign(moon.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 30 }); sc.add(moon);
   const lamp = new THREE.PointLight(0xffb070, 18, 9, 1.6); lamp.position.set(2.2, 2.6, 2.4); sc.add(lamp);
@@ -36,10 +36,11 @@ export function openMoriView(el, killer, victimChar = 'mara', skin = {}, onLine 
   const fx = {
     scene: sc, t: 0, myId: 'viewer', shake: 0, hitStop: 0, view: null, flash: 0,
     chars: new Map([['k', { rig: K, x: 0, z: 0, yaw: 0, h: 0 }], ['v', { rig: V, h: 0 }]]),
-    blood: new BloodDrops(sc, 700, false), sparks: new Particles(sc, THREE.AdditiveBlending, 0.12, 300), smoke: new Particles(sc, THREE.NormalBlending, 1.4, 100),
+    blood: new BloodDrops(sc, 700, false), sparks: new Particles(sc, THREE.AdditiveBlending, 0.12, 300), smoke: new Particles(sc, THREE.NormalBlending, 1.4, 100, 'puff'),
     decals: new BloodDecals(sc, 160, tex('bloodatlas').map, false),
-    feed: t => { if (onLine) onLine(t); }, splat() {},
+    feed: t => { if (onLine) onLine(t); }, splat() {}, moriFx: Game.prototype.moriFx, // (moriFx was missing until 1.9.0: replays had no blood and no sound)
   };
+  fx.sheets = new BloodSheets(sc, tex('bloodatlas').map);
   fx.gibs = new Gibs(sc, 120, (x, z, y, rr) => { if (rr > 0.02) fx.decals.add(x, z, 0.12 + rr * 5, 0, undefined, y); });
   fx.blood.onLand = (x, z, y) => { if (Math.random() < 0.3) fx.decals.add(x, z, 0.12 + Math.random() * 0.2, 0, undefined, y); };
   const T = RULES.execTime, M = MORI[killer];
@@ -48,13 +49,14 @@ export function openMoriView(el, killer, victimChar = 'mara', skin = {}, onLine 
     t = -0.6; fx.execFired = null;
     if (fx.execTrap) { sc.remove(fx.execTrap); fx.execTrap = null; }
     if (V.gore) { V.gore.clear(); V.gore.all = 0; V.gore.update(0); }
-    for (const d of fx.decals.list) if (d) d.age = 1e4; fx.decals.update(0); fx.gibs.list.length = 0;
+    for (const d of fx.decals.list) if (d) d.age = 1e4; fx.decals.update(0); fx.gibs.list.length = 0; fx.sheets.list.length = 0; if (K.kGore) K.kGore.clear();
   };
   // the pose at the start, then every shader compiled before the film rolls (the trap too)
   const pose = f => {
     const pl = M.place(f); V.root.position.set(-pl.side, pl.y, pl.d); V.root.rotation.set(0, pl.yaw, 0);
-    animate(V, { anim: 'exec', exec: { f, char: killer, role: 'victim' }, t: fx.t, speed: 0 }, 1 / 30);
-    animate(K, { anim: 'idle', speed: 0, exec: { f, char: killer, role: 'killer', ...(M.killer ? M.killer(f) : {}) } }, 1 / 30);
+    const dt = pose.dt ?? 1 / 30;
+    animate(V, { anim: 'exec', floor: 0, exec: { f, char: killer, role: 'victim', other: K }, t: fx.t, speed: 0 }, dt);
+    animate(K, { anim: 'idle', speed: 0, exec: { f, char: killer, role: 'killer', other: V, ...(M.killer ? M.killer(f) : {}) } }, dt);
   };
   pose(0);
   // (Granny's trap appears mid-film: one is in the scene, hidden, while the shaders compile)
@@ -84,10 +86,10 @@ export function openMoriView(el, killer, victimChar = 'mara', skin = {}, onLine 
     t += dt; fx.t += dt;
     const f = Math.max(0, Math.min(1, t / T));
     try {
-      pose(f);
+      pose.dt = dt; pose(f);
       if (t >= 0 && t <= T + 0.1) Game.prototype.execFx.call(fx, vp, kp, f, killer, V.root.position);
       if (V.gore) V.gore.update(dt);
-      fx.blood.update(dt); fx.sparks.update(dt); fx.smoke.update(dt); fx.gibs.update(dt); fx.decals.update(dt);
+      fx.blood.update(dt); fx.sparks.update(dt); fx.smoke.update(dt); fx.gibs.update(dt); fx.decals.update(dt); fx.sheets.update(dt, cam); if (K.kGore) K.kGore.update(dt);
     } catch (e) { console.warn('execution replay', e); }
     // the film camera
     const ms = moriShot(killer, f), P = v => new THREE.Vector3(-v[0], v[1], v[2]);
@@ -103,7 +105,7 @@ export function openMoriView(el, killer, victimChar = 'mara', skin = {}, onLine 
   let last = performance.now();
   if (own) { const loop = now => { if (dead) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
   return {
-    tick, replay: restart, get ready() { return ready; },
+    tick, replay: restart, get ready() { return ready; }, dbg: { V, K, fx, cam, sc },
     close() { dead = true; view.remove(); if (own) { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } },
   };
 }

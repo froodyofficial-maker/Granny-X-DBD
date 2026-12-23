@@ -356,7 +356,7 @@ export function applySkinFx(R, sk) {
     for (const s of R.fxSpin) s.rotation.z = t * 0.4;
     for (const b of R.fxBlink) b.material.opacity = Math.sin(t * 6) > 0.6 ? 1 : 0.05;
     if (R.fxPulse === 'embers') for (const m of R.fxMats) m.emissiveIntensity = 1.7 + Math.sin(t * 2.3) * 0.6 + Math.sin(t * 7.1) * 0.25;
-    if (R.fxPulse === 'ghost') for (const m of R.fxMats) m.emissiveIntensity = 0.55 + Math.sin(t * 1.6) * 0.25;
+    if (R.fxPulse === 'ghost') for (const m of R.fxMats) m.emissiveIntensity = (0.55 + Math.sin(t * 1.6) * 0.25) * (R.exIn > 0 ? 0.3 : 1);
   };
 }
 function attach(R, at, part) {

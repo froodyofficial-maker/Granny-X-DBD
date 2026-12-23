@@ -4,6 +4,7 @@ import { weaponBlood } from './bloodfx.js';
 import * as THREE from 'three';
 import { bloodBody } from './gore.js';
 import { MORI } from './mori.js';
+import { execKiller, endExec, unbend } from './exec.js';
 import { tex } from './textures.js';
 import { makeForemanGlb, animateGlb } from './foremanGlb.js';
 import { makeChuckyGlb, animateChucky } from './chuckyGlb.js';
@@ -743,8 +744,13 @@ export function makeChainsaw() {
 const lerp = (a, b, k) => a + (b - a) * k;
 // s: { anim, speed, crouch, injured, t, atk, vaultF, ... }
 export function animate(R, s, dt) {
+  if (R._bent) unbend(R);
+  animate0(R, s, dt);
+  if (s.exec && s.exec.role === 'killer' && MORI[s.exec.char]) { execKiller(R, s.exec, dt); R.inExec = true; } else if (R.inExec) { R.inExec = false; endExec(R); } // (1.9.0: hands that hold)
+}
+function animate0(R, s, dt) {
   if (R.fxTick) R.fxTick(dt, (R.t || 0) + dt);
-  if (R.retarget) { animate(R.proc, s, dt); if (R.human) R.update(s, dt); else R.copy(); return; }
+  if (R.retarget) { animate0(R.proc, s, dt); if (R.human) R.update(s, dt); else R.copy(); return; }
   if (R.staticGlb) return animateStaticKiller(R, s, dt);
   if (R.slappy) return animateSlappy(R, s, dt);
   if (R.chucky) return animateChucky(R, s, dt);
@@ -756,7 +762,7 @@ export function animate(R, s, dt) {
   if (R.glb) return animateGlb(R, s, dt);
   R.t += dt;
   const t = R.t;
-  const P = { hipsY: 0, tiltX: 0, tiltY: 0, spineX: R.hunch || 0, spineY: 0, headX: 0, headY: 0, headZ: 0, shL: 0.08, shR: 0.08, shLz: 0.08, shRz: -0.08, elL: -0.15, elR: -0.15, lgL: 0, lgR: 0, knL: 0.05, knR: 0.05, lgLz: 0, lgRz: 0 };
+  const P = { roll: 0, tiltZ: 0, hipsY: 0, tiltX: 0, tiltY: 0, spineX: R.hunch || 0, spineY: 0, headX: 0, headY: 0, headZ: 0, shL: 0.08, shR: 0.08, shLz: 0.08, shRz: -0.08, elL: -0.15, elR: -0.15, lgL: 0, lgR: 0, knL: 0.05, knR: 0.05, lgLz: 0, lgRz: 0 };
   const a = s.anim;
   const sp = s.speed || 0;
   R.phase += dt * (sp * 2.6 + 0.0001);
@@ -946,15 +952,17 @@ export function animate(R, s, dt) {
   }
   // executions blend more slowly between their beats (no snapping between poses)
   const k = 1 - Math.exp(-dt * (a === 'vault' ? 20 : s.exec ? 8 : (a === 'down' && s.fallF < 1) ? 5 : (s.atk === 1 ? 24 : 12)));
-  for (const key in P) R.pose[key] = lerp(R.pose[key] ?? P[key], P[key], k);
+  // 1.9.0: the new executions are timed curves already: followed exactly, after a third of a second easing in from how they lay
+  let kx = k; if (s.exec && s.exec.role === 'victim' && MORI[s.exec.char]) { R.exIn = Math.min(1, (R.exIn || 0) + dt * 3); kx = R.exIn >= 1 ? 1 : Math.max(k, R.exIn * R.exIn); } else R.exIn = 0;
+  for (const key in P) R.pose[key] = lerp(R.pose[key] ?? P[key], P[key], kx);
   const q = R.pose, j = R.j;
-  j.tilt.rotation.x = q.tiltX;
+  j.tilt.rotation.set(q.tiltX, q.roll || 0, q.tiltZ || 0);
   j.hips.position.y = (j.hips.userData.y0 ??= j.hips.position.y) + q.hipsY;
   j.spine.rotation.x = q.spineX; j.spine.rotation.y = q.spineY;
   j.head.rotation.x = q.headX; j.head.rotation.y = q.headY || 0; j.head.rotation.z = q.headZ || 0;
   j.shL.rotation.x = q.shL; j.shR.rotation.x = q.shR; j.shL.rotation.z = q.shLz; j.shR.rotation.z = q.shRz;
   j.elL.rotation.x = q.elL; j.elR.rotation.x = q.elR;
-  j.lgL.rotation.x = q.lgL; j.lgR.rotation.x = q.lgR;
+  j.lgL.rotation.x = q.lgL; j.lgR.rotation.x = q.lgR; j.lgL.rotation.z = q.lgLz || 0; j.lgR.rotation.z = q.lgRz || 0;
   j.knL.rotation.x = q.knL; j.knR.rotation.x = q.knR;
   if (R.float) j.tilt.position.y = 0.12 + Math.sin(t * 2) * 0.05;
 }

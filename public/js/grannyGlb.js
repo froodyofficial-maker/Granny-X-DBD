@@ -168,7 +168,7 @@ export function animateNosferatu(R, s, dt) {
   R.prevAtk = s.atk;
   const A = R.acts, sp = s.speed || 0;
   let want = 'idle', rate = 1, scrub = null, fast = false, crouch = 0, lean = 0;
-  if (s.exec && s.exec.role === 'killer') { want = 'attack'; scrub = s.exec.scrub ?? 0.25 + Math.min(1, s.exec.f) * 0.3; fast = true; lean = s.exec.lean ?? 0.25; }
+  if (s.exec && s.exec.role === 'killer') { want = 'attack'; scrub = s.exec.scrub ?? 0.25 + Math.min(1, s.exec.f) * 0.3; fast = true; lean = s.exec.lean0 ?? 0.25; crouch = s.exec.sink || 0; }
   else if (s.leap != null) { want = 'attack'; scrub = 0.32 + s.leap * 0.25; fast = true; lean = 0.55; }      // claws out, flying
   else if (s.stun) { want = 'hurt'; rate = 1; fast = true; }
   else if ((s.atk === 1 || s.atk === 2) && R.hitT != null && R.hitT < 2.47) { want = 'attack'; scrub = R.hitT / 2.47; fast = true; }
@@ -567,7 +567,7 @@ export function animateFather(R, s, dt) {
     const sd = A.sd, lead = sd > 0; // (his right arm strikes)
     let d1 = [sd * 0.13, -1, 0.06 + swing * sd * 0.45], d2 = [sd * 0.08, -1, 0.2 + swing * sd * 0.5];
     if (s.stun) { d1 = [sd * 0.5, 0.7, 0.55]; d2 = [-sd * 0.5, 0.55, 0.3]; }
-    else if (s.exec) { d1 = [sd * 0.25, 0.1, 1]; d2 = [-sd * 0.3, -0.2, 1]; }
+    else if (s.exec) { d1 = [sd * 0.3, -1, 0.12]; d2 = [sd * 0.22, -1, 0.3]; } // (1.9.0: hands down: the tendrils do it)
     else if (s.aim) { d1 = [sd * 1, 0.15, 0.35]; d2 = [sd * 0.7, 0.45, 0.6]; }
     else if (R.hitT != null && R.hitT < 0.7 && lead) { const f = Math.min(1, R.hitT / 0.18); d1 = [0.2 * f + sd * 0.13 * (1 - f), -1 + 1.0 * f, 1.2 * f]; d2 = [0.05, -0.1 * f - (1 - f), 1.3 * f + 0.2]; }
     else if (s.act) { d1 = [sd * 0.2, -0.5, 0.9]; d2 = [sd * 0.1, -0.7, 0.8]; }
@@ -585,7 +585,7 @@ export function animateFather(R, s, dt) {
   R.holder.rotation.z = Math.sin(t * 0.7) * 0.02;
   R.holder.position.y = Math.sin(R.ph * 2) * 0.012 * Math.min(1, sp / 2);
   // tendrils
-  R.tend += ((s.aim || s.exec ? 1 : 0) - R.tend) * Math.min(1, dt * (s.aim ? 6 : 3));
+  R.tend += ((s.aim ? 1 : 0) - R.tend) * Math.min(1, dt * (s.aim ? 6 : 3));
   for (const T of R.tendrils) {
     T.base.visible = R.tend > 0.03; if (!T.base.visible) continue;
     T.base.scale.setScalar(Math.max(0.05, R.tend) * 1.25);
@@ -787,7 +787,7 @@ export function animateGranny(R, s, dt) {
   else if (s.exec && s.exec.role === 'killer') {
     // Bedtime Trap: bend down and set the trap, then the shove, then stand over them
     const f = s.exec.f;
-    if (f < 0.34) { want = 'lookBed'; rate = 1.2; } else if (f < 0.6) { want = 'Hit'; scrub = 0.25 + (f - 0.34) / 0.26 * 0.6; fast = true; } else want = 'Look';
+    if (s.exec.clip) want = s.exec.clip; else if (f < 0.34) { want = 'lookBed'; rate = 1.2; } else if (f < 0.6) { want = 'Hit'; scrub = 0.25 + (f - 0.34) / 0.26 * 0.6; fast = true; } else want = 'Look';
   }
   else if (R.grandpa && s.pump != null) { want = 'Shoot'; scrub = 0.4; fast = true; }  // 1.6.0: back on the shoulder while the left hand pumps
   else if (R.grandpa && s.shot != null) { want = 'Shoot'; scrub = 0.42 + s.shot * 0.5; fast = true; } // the blast

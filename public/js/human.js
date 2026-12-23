@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { b64buf, heavy } from './heavy.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { MORI } from './mori.js';
+import { execVictim, handsUp } from './exec.js';
 import { auraSkinMat } from './foremanGlb.js';
 
 // sex picks the clips; h = standing height; bare = the sleeves are short (tints skip skin-coloured pixels)
@@ -121,6 +123,8 @@ function material(src, lite, tint) {
 }
 
 const S0 = Q().setFromEuler(new THREE.Euler(-0.04, 0, 0.09)), S1 = Q().setFromEuler(new THREE.Euler(-0.04, 0, -0.09)), I = Q(), XA = new THREE.Vector3(1, 0, 0);
+// how thick the body is round each bone (metres): what rests on the floor when they fall
+const BULK = [['Head', 0.115], ['Neck', 0.08], ['Spine2', 0.17], ['Spine1', 0.165], ['Pelvis', 0.16], ['L UpperArm', 0.06], ['R UpperArm', 0.06], ['L Forearm', 0.045], ['R Forearm', 0.045], ['L Hand', 0.035], ['R Hand', 0.035], ['L Calf', 0.06], ['R Calf', 0.06], ['L Foot', 0.06], ['R Foot', 0.06], ['L Toe0', 0.03], ['R Toe0', 0.03]];
 const MOCAP = { idle: 1, walk: 1, run: 1 }, GROUND = { idle: 1, walk: 1, run: 1, crouch: 1, crouchwalk: 1, repair: 1, heal: 1, work: 1, sit: 1 };
 
 export class HumanRig {
@@ -191,7 +195,8 @@ export class HumanRig {
     // ---- the procedural pose as world turns away from the rest pose
     const t = this._t ||= Array.from({ length: 8 }, Q), sp = P.spine.quaternion, hd = P.head.quaternion;
     const set = (b, q) => D[ix[b]].copy(q);
-    set('Pelvis', t[0].copy(I).slerp(sp, 0.12)); set('Spine', t[0].copy(I).slerp(sp, 0.4)); set('Spine1', t[0].copy(I).slerp(sp, 0.72)); set('Spine2', sp);
+    const fold = Math.max(0, Math.min(1, (P.spine.rotation.x - 0.7) / 0.9)); // (folded right over: the hips tip too)
+    set('Pelvis', t[0].copy(I).slerp(sp, 0.12 + fold * 0.45)); set('Spine', t[0].copy(I).slerp(sp, 0.4 + fold * 0.3)); set('Spine1', t[0].copy(I).slerp(sp, 0.72 + fold * 0.15)); set('Spine2', sp);
     set('Neck', t[0].copy(sp).multiply(t[1].copy(I).slerp(hd, 0.45))); set('Head', t[0].copy(sp).multiply(hd));
     for (const c of 'LR') {
       const ua = B[ix[c + ' UpperArm']], fa = B[ix[c + ' Forearm']], th = B[ix[c + ' Thigh']], ca = B[ix[c + ' Calf']];
@@ -202,7 +207,10 @@ export class HumanRig {
       const lg = P['lg' + c].quaternion; set(c + ' Thigh', t[0].copy(lg).multiply(th.fix)); const kx = P['lg' + c].rotation.x + P['kn' + c].rotation.x, over = GROUND[s.anim] ? Math.max(0, kx - 1.5) : 0; // (a kneeling shin lies flat, it doesn't stick up)
       t[1].copy(lg).multiply(P['kn' + c].quaternion).multiply(t[5].setFromAxisAngle(XA, -over));
       const lean = Math.abs(kx - over), flat = GROUND[s.anim] ? 1 - Math.max(0, Math.min(1, (lean - 0.9) / 0.5)) : 0.25;
-      set(c + ' Foot', t[4].copy(t[1]).slerp(I, flat)); set(c + ' Calf', t[1].multiply(ca.fix));
+      if (s.anim === 'down' || s.exec) { // lying or kneeling: the foot follows the shin, toes pointed
+        const pitch = kx + P.tilt.rotation.x, up = Math.abs(P.tilt.rotation.x) < 0.6 && pitch < 0.9 && pitch > -0.9; const pf = up ? 0 : pitch > 0.9 ? 0.95 : 0.5; this['pf' + c] = (this['pf' + c] || 0) + (pf - (this['pf' + c] || 0)) * (1 - Math.exp(-dt * 9));
+        set(c + ' Foot', t[4].copy(t[1]).slerp(I, up ? Math.max(0, 1 - Math.abs(pitch) * 0.8) * (1 - (this['pf' + c])) : 0).multiply(t[5].setFromAxisAngle(XA, this['pf' + c])));
+      } else set(c + ' Foot', t[4].copy(t[1]).slerp(I, flat)); set(c + ' Calf', t[1].multiply(ca.fix));
     }
     // ---- blend with the capture, bone by bone, and walk down the skeleton
     const pel = this._p ||= V(); pel.copy(B[0].wp); pel.y += (P.hips.position.y - this.hipsY0) * T.hipY / 0.885;
@@ -225,6 +233,15 @@ export class HumanRig {
     } else this.dy = 0;
     this.place();
     const tilt = P.tilt; this.body.quaternion.copy(tilt.quaternion); this.body.position.copy(tilt.position);
+    // ---- on the ground: the lowest part of the body rests on it, nothing goes through it
+    const lying = s.anim === 'down' || s.exec;
+    if (lying) {
+      let low = 9; const y0 = this.root.position.y - (s.floor ?? this.root.position.y), pv = this._gv ||= V();
+      for (const [b, r] of BULK) low = Math.min(low, pv.copy(pos[ix[b]]).applyQuaternion(this.body.quaternion).y - r);
+      const lift = low + y0 < 0 ? -(low + y0) : y0 < 0.02 && !s.exec?.air ? -low : 0; this.gy = this.gy == null ? lift : this.gy + (lift - this.gy) * (1 - Math.exp(-dt * (lift > this.gy ? 40 : 28))); this.body.position.y += this.gy;
+    } else this.gy = null;
+    if (s.exec && s.exec.role === 'victim' && s.exec.other && MORI[s.exec.char]) { this.root.updateMatrixWorld(true); execVictim(this.nodes, ix, s.exec, MORI[s.exec.char].ik(s.exec.f), this.j); }
+    if (lying && !this.lite) { this.root.updateMatrixWorld(true); handsUp(this.nodes, ix, s.floor ?? this.root.position.y); }
     // ---- the face: blinking, a jaw that drops when it hurts
     if (!this.lite) {
       this.blink -= dt; if (this.blink < -0.13) this.blink = 1.5 + Math.random() * 4; const c = s.anim === 'down' || (s.exec && s.exec.f > 0.75) ? 0.6 : this.blink < 0 ? 1 : 0;

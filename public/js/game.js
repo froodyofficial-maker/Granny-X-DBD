@@ -25,8 +25,9 @@ import { MOBILE, touchName, setTouchCtx, mobileText } from './touch.js';
 const KL = (s, id) => MOBILE ? touchName(id) : keyLabel(s, id);
 const B = x => MOBILE ? touchName(x) : x;
 import { bakeArm } from './fpArms.js';
-import { BloodDecals, Gibs, hitWound, jointWound, torsoPoint, slashAt } from './gore.js';
-import { MORI, moriShot, sm as moriSm } from './mori.js';
+import { BloodDecals, Gibs, hitWound, jointWound, torsoPoint, slashAt, BloodSheets, killerBlood } from './gore.js';
+import { rigOf } from './exec.js';
+import { MORI, moriShot, sm as moriSm, TRAP } from './mori.js';
 import { foremanReady, batmanReady } from './foremanGlb.js';
 let KB_SETTINGS = null;
 const kbd = id => `<kbd>${KL(KB_SETTINGS, id).replace(/[<>&]/g, '')}</kbd>`;
@@ -157,6 +158,7 @@ export class Particles {
     this.pos = new Float32Array(max * 3); this.col = new Float32Array(max * 3);
     this.vel = new Float32Array(max * 3); this.life = new Float32Array(max); this.maxLife = new Float32Array(max); this.grav = new Float32Array(max);
     this.fy = new Float32Array(max); this.ground = 0; // (1.7.0: each particle lands on the floor it was spawned over)
+    this.pos.fill(-1000); // (1.9.0: unused particles used to sit at the world's origin as a black dome on the ground)
     this.geo = new THREE.BufferGeometry();
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
@@ -206,12 +208,12 @@ export class Particles {
 // ---------- blood droplets: lit, glossy and stretched along their flight (same API as Particles) ----------
 export class BloodDrops extends Particles {
   constructor(scene, max = 900, lite = false) {
-    super(scene, THREE.NormalBlending, 0.055, max, 'droplet');
-    if (lite) return; // low-end: keep the cheap point sprites
+    super(scene, THREE.NormalBlending, 0.034, max, 'droplet');
+    if (lite) { this.pts.material.color.setRGB(0.42, 0.3, 0.3); this.pts.material.alphaTest = 0.12; return; } // low-end: keep the cheap point sprites
     scene.remove(this.pts);
-    this.size = new Float32Array(max); for (let i = 0; i < max; i++) this.size[i] = 0.004 + Math.pow(Math.random(), 3) * 0.016; // (1.7.0: finer drops)
+    this.size = new Float32Array(max); for (let i = 0; i < max; i++) this.size[i] = 0.0016 + Math.pow(Math.random(), 4) * 0.0085; // (1.9.0: a mist with a few heavy drops in it)
     const geo = new THREE.SphereGeometry(1, 7, 5);
-    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12, metalness: 0.05, emissive: 0x120000 }), max);
+    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.14, metalness: 0, emissive: 0x060000 }), max);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.mesh.frustumCulled = false; this.mesh.count = 0;
@@ -229,11 +231,11 @@ export class BloodDrops extends Particles {
       this.v.set(vx, vy, vz); if (sp > 0.01) this.q.setFromUnitVectors(this.up, this.v.multiplyScalar(1 / sp)); else this.q.identity();
       // in flight: a streak; on the ground: a flattened bead
       const lf = Math.min(1, this.life[i] / (this.maxLife[i] * 0.35)); // (landed drops shrink away: the decal stays)
-      if (onGround) this.s.set(r * 1.5 * lf, r * 0.2, r * 1.5 * lf); else this.s.set(r, r * (1 + Math.min(2.5, sp * 0.22)), r);
+      if (onGround) this.s.set(r * 1.5 * lf, r * 0.2, r * 1.5 * lf); else this.s.set(r, r * (1.2 + Math.min(4.5, sp * 1.1)), r);
       this.p.set(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]);
       this.m4.compose(this.p, onGround ? this.q.identity() : this.q, this.s);
       this.mesh.setMatrixAt(k, this.m4);
-      this.mesh.instanceColor.setXYZ(k, Math.min(1, this.col[i * 3] * 1.15), this.col[i * 3 + 1] * 0.5, this.col[i * 3 + 2] * 0.5);
+      this.mesh.instanceColor.setXYZ(k, this.col[i * 3] * 0.62, this.col[i * 3 + 1] * 0.4, this.col[i * 3 + 2] * 0.4);
       k++;
     }
     this.mesh.count = k;
@@ -391,6 +393,7 @@ export class Game {
       this.torchLight = new THREE.SpotLight(0xfff0d0, 0, 16, 0.32, 0.55, 1.2);
       this.scene.add(this.torchLight, this.torchLight.target);
       this.torchBest = Infinity;
+      this.filmLight = new THREE.SpotLight(0xffe2c4, 0, 14, 0.62, 0.8, 1.3); this.scene.add(this.filmLight, this.filmLight.target); // (1.9.0: the key light of the execution films)
       // ...and one for Angeline's Yellow Eyes, there from the start when she's in the match (see updateBeam)
       const S0 = this.session.state && this.session.state();
       if (!S0 || S0.players.some(q => q.char === 'angeline')) { this.beamLight = new THREE.SpotLight(0xffd23a, 0, KILLERS.angeline.ability.range, KILLERS.angeline.ability.cone * 1.3, 0.4, 1.2); this.scene.add(this.beamLight, this.beamLight.target); }
@@ -400,8 +403,9 @@ export class Game {
     this.scratches = new ScratchMarks(this.scene);
     this.decals = new BloodDecals(this.scene, { potato: 60, low: 120, medium: 260, high: 400 }[this.settings.quality] || 200, tex('bloodatlas').map, lite); // (1.7.0: one instanced mesh)
     this.blood.onLand = (x, z, y) => { if (this.decals.landBudget >= 1 && Math.random() < 0.35) { this.decals.landBudget--; this.decals.add(x, z, 0.12 + Math.random() * 0.2, 0, undefined, y); } };
+    this.sheets = lite ? null : new BloodSheets(this.scene, tex('bloodatlas').map); if (this.sheets) this.sheets.mesh.material.uniforms.light.value = 0.17; // (1.9.0: the splash itself)
     this.gibs = new Gibs(this.scene, lite ? 60 : 160, (x, z, y, r) => { if (r > 0.02) this.decals.add(x, z, 0.12 + r * 5, 0, undefined, y); });
-    this.smoke = new Particles(this.scene, THREE.NormalBlending, 1.4, 300);
+    this.smoke = new Particles(this.scene, THREE.NormalBlending, 1.4, 300, 'puff');
     // renderer + post
     const r = this.renderer;
     r.shadowMap.enabled = !!q.shadow;
@@ -838,7 +842,7 @@ export class Game {
     this.updateAuras(S, me);
     this.updateAudio(dt, S, me);
     this.updateHUD(dt, S, me);
-    this.sparks.update(dt); this.blood.update(dt); this.smoke.update(dt); this.decals.update(dt); this.gibs.update(dt); this.updateTracers(); this.updateBleeding(dt, S);
+    this.sparks.update(dt); this.blood.update(dt); this.smoke.update(dt); this.decals.update(dt); this.gibs.update(dt); if (this.filmOn && --this.filmOn <= 0) this.filmLight.intensity = 0; if (this.sheets) this.sheets.update(dt, this.camera); this.updateTracers(); this.updateBleeding(dt, S);
     { const m = this.mine(); this.scratches.update(dt, !!m && m.role === 'killer'); }
     if (this.rays) {
       const v = this._mv || (this._mv = new THREE.Vector3());
@@ -1086,7 +1090,7 @@ export class Game {
       if (c.downAt != null) st.fallF = (this.t - c.downAt) / 0.8;
       if (c.hitAt != null) st.hitF = (this.t - c.hitAt) / 0.5;
       if (lookRole(p) === 'survivor') {
-        if (p.st === 'exec') { anim = 'exec'; const EK = playerById(S, p.execBy) || K; const kk = EK && EK.act && EK.act.k === 'execute' ? EK : null; st.exec = { f: kk ? kk.act.t / RULES.execTime : 1, char: EK ? EK.char : 'butcher', role: 'victim' }; }
+        if (p.st === 'exec') { anim = 'exec'; const EK = playerById(S, p.execBy) || K; const kk = EK && EK.act && EK.act.k === 'execute' ? EK : null; st.exec = { f: kk ? kk.act.t / RULES.execTime : 1, char: EK ? EK.char : 'butcher', role: 'victim', other: EK && this.chars.get(EK.id) ? this.chars.get(EK.id).rig : null }; st.floor = c.h || 0; }
         else if (p.st === 'down') anim = 'down';
         else if (p.st === 'carried') anim = 'carried';
         else if (p.st === 'caged') anim = 'caged';
@@ -1104,7 +1108,7 @@ export class Game {
       } else {
         anim = vaulting ? 'vault' : (c.spd > 0.3 || (!local && p.mv >= 1 && p.mv <= 2)) ? 'walk' : 'idle';
         if (vaulting) { const d = p.vault.d || 1.7; y = Math.sin(Math.min(1, c.vaultT / d) * Math.PI) * 0.5; }
-        if (execing) { st.exec = { f: p.act.t / RULES.execTime, char: p.char, role: 'killer' }; if (MORI[p.char] && MORI[p.char].killer) Object.assign(st.exec, MORI[p.char].killer(st.exec.f)); }
+        if (execing) { { const vic = S.players.find(q => q.st === 'exec' && q.execBy === p.id), vc = vic && this.chars.get(vic.id); st.exec = { f: p.act.t / RULES.execTime, char: p.char, role: 'killer', other: vc ? vc.rig : null }; } if (MORI[p.char] && MORI[p.char].killer) Object.assign(st.exec, MORI[p.char].killer(st.exec.f)); }
         st.carry = p.carry != null; st.atk = p.atk; st.stun = p.stun > 0 && !(p.gamed > 0) && !(p.sawT > 0 && !p.sawed); st.act = p.act && p.act.k; st.aim = p.aim; st.rampage = p.char === 'butcher' && p.ab === 1;
         if (p.char === 'slendrina') { st.gaze = p.gaze > 0; st.speed = c.spd; }
         if (p.char === 'nosferatu' || p.char === 'father') st.speed = c.spd;
@@ -1159,7 +1163,8 @@ export class Game {
           const eb = c.execBlend * c.execBlend * (3 - 2 * c.execBlend);
           yy += kc.h || 0;
           R.root.position.set(c.execFrom.x + (ex - c.execFrom.x) * eb, c.execFrom.y + (yy - c.execFrom.y) * eb, c.execFrom.z + (ez - c.execFrom.z) * eb);
-          R.root.rotation.set(0, MORI[ch] ? kc.yaw + vyaw : ch === 'harrower' && f > 0.42 && f < 0.86 ? kc.yaw + Math.PI / 2 : kc.yaw + Math.PI, 0);
+          if (c.execBlend <= dt * 3.5 + 1e-6) c.execYaw = c.yaw;
+          R.root.rotation.set(0, MORI[ch] ? c.execYaw + angDiff(c.execYaw, kc.yaw + vyaw) * eb : ch === 'harrower' && f > 0.42 && f < 0.86 ? kc.yaw + Math.PI / 2 : kc.yaw + Math.PI, 0);
           if (ch === 'wisp') R.setOpacity(f > 0.78 ? Math.max(0.02, 1 - (f - 0.78) / 0.2) : 1);
           if (ch === 'foreman') R.setOpacity(f > 0.72 ? Math.max(0.0, 1 - (f - 0.72) / 0.2) : 1);
           this.execFx(p, EK, f, ch, R.root.position);
@@ -1190,7 +1195,7 @@ export class Game {
       if (p.role === 'killer' && p.char === 'angeline') this.updateBeam(c, p, R);
       // your own third-person Angeline fades when a wall pushes the camera up close (her sleeves would fill the view)
       if (local && p.role === 'killer' && (p.char === 'angeline' || p.char === 'nosferatu' || p.char === 'father')) {
-        const o = Math.round(Math.max(0.22, Math.min(1, ((this.camDist ?? 3) - 1.2) / 1.6)) * 20) / 20;
+        const o = p.act && p.act.k === 'execute' ? 1 : Math.round(Math.max(0.22, Math.min(1, ((this.camDist ?? 3) - 1.2) / 1.6)) * 20) / 20; // (never see-through in the execution films)
         if (o !== c.anOp) { c.anOp = o; R.setOpacity(o); }
       }
       // Slendrina vanishing on a Haunt (and, while her gaze is on, flickering)
@@ -1329,6 +1334,7 @@ export class Game {
       const c = this.chars.get(p.id);
       if (c && c.rig.wounds) { c.rig.wounds.light.visible = bleeding || p.st === 'caged' || p.st === 'exec'; c.rig.wounds.heavy.visible = p.st === 'down' || p.st === 'carried' || p.st === 'caged' || p.st === 'exec'; }
       if (c && c.rig.gore) this.bodyGore(p, c, dt);
+      if (c && c.rig.kGore && c.rig.kGore.W.length) c.rig.kGore.update(dt);
       if (!bleeding) { this.bleedPrev.delete(p.id); continue; }
       const prev = this.bleedPrev.get(p.id);
       if (!prev) { this.bleedPrev.set(p.id, { x: p.x, z: p.z }); continue; }
@@ -1526,7 +1532,8 @@ export class Game {
       cam.fov = ms.fov; cam.updateProjectionMatrix();
       this.shake = Math.max(0, this.shake - dt * 1.5);
       document.body.classList.add('mori');
-      if (this.moriExp == null) { this.moriExp = this.renderer.toneMappingExposure; this.renderer.toneMappingExposure = this.moriExp * 1.45; } // (lit a little, like a film)
+      if (this.filmLight) { const L0 = W([0, 0.75, 0.7], 1), v = P.clone().sub(L0); v.y = 0; v.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.75 * this.moriMir); this.filmLight.position.set(L0.x + v.x * 3.4, base + 2.7, L0.z + v.z * 3.4); this.filmLight.target.position.copy(L0); this.filmLight.intensity = 8; this.filmOn = 2; }
+      if (this.moriExp == null) { this.moriExp = this.renderer.toneMappingExposure; this.renderer.toneMappingExposure = this.moriExp * (this.filmLight ? 1.15 : 1.45); } // (lit a little, like a film)
       sound.listener(L.x, L.z, Math.atan2(L.x - P.x, L.z - P.z));
       return;
     }
@@ -1813,143 +1820,111 @@ export class Game {
   }
 
   // 1.7.0: the sounds and the gore on each beat of the six killers' executions (their choreography and camera: mori.js)
+  // 1.9.0: rewritten for the new films (mori.js): what the blows do, on the beat
   moriFx(victim, K, f, ch, pos, once) {
     const c = this.chars.get(victim.id), kc = this.chars.get(K.id); if (!c || !kc) return;
     const R = c.rig, G = R.gore, F = fwd(kc.yaw), Rt = { x: -Math.cos(kc.yaw), z: Math.sin(kc.yaw) }, gy = kc.h || 0;
     const mine = victim.id === this.myId || K.id === this.myId, pitch = ({ mara: 1.15, eli: 0.75, june: 1.3, tomas: 0.8 }[victim.char] || 1);
-    const V = (x, y, z) => new THREE.Vector3(x, y, z);
-    const jw = (n, up = 0) => { const j = R.j && R.j[n]; const v = j ? j.getWorldPosition(V()) : V(pos.x, pos.y + 1.2, pos.z); v.y += up; return v; };
+    const V = (x, y, z) => new THREE.Vector3(x, y, z), KJ = rigOf(kc.rig);
+    const at = (r, u, d) => V(kc.x + Rt.x * r + F.x * d, gy + u, kc.z + Rt.z * r + F.z * d); // killer's frame -> world
+    const jw = (n, up = 0, off = null) => { const j = R.j && R.j[n]; let v; if (j) { v = off ? V(...off).applyMatrix4((j.updateWorldMatrix(true, false), j.matrixWorld)) : j.getWorldPosition(V()); } else v = V(pos.x, pos.y + 1.2, pos.z); v.y += up; return v; };
     const say = t => { if (mine) this.feed(t, 'big'); };
     const hard = (s = 1, stop = 0.22) => { if (mine) { this.shake = Math.max(this.shake, s); this.hitStop = Math.max(this.hitStop || 0, stop); } };
+    const KG = this.sheets || kc.rig.kGore !== undefined ? (kc.rig.kGore !== undefined ? kc.rig.kGore : this.sheets ? killerBlood(kc.rig, [KJ.R[2], KJ.L[2], KJ.spine2 || KJ.spine]) : null) : null;
+    const stain = (...bones) => { if (KG) for (const [b, r2, k] of bones) if (b) KG.on(b, r2, k); if (K.id === this.myId && this.view) this.view.userData.bloody = 1; };
     this.blood.ground = gy;
-    // a gush from point p along (dx, dz) (+ up), with a red mist and chunks
-    const gush = (p, dx, dz, n, sp = 4.5, gib = 0, up = 0.6) => {
-      this.blood.spray(p.x, p.y, p.z, Math.ceil(n * 0.6), 0x8a0505, dx, dz, sp, 1.5);
-      this.blood.spawn(p.x, p.y, p.z, Math.ceil(n / 5), 0x5a0202, sp * 0.4, 1.3, -9.8, 0.6, up);
-      if (gib) this.gibs.burst(p.x, p.y, p.z, gib, dx, dz, sp * 0.75, gy);
-      for (let i = 0; i < 3; i++) this.decals.add(p.x + dx * (0.6 + i * 0.7) + (Math.random() - 0.5) * 0.4, p.z + dz * (0.6 + i * 0.7) + (Math.random() - 0.5) * 0.4, 0.6 + Math.random() * 0.8, 2, Math.atan2(dx, dz), gy);
+    // blood leaving at p along (dx, up, dz): the sheet, the drops, the stains where it lands, pieces of them
+    const gush = (p, dx, dz, n, sp = 4, gib = 0, up = 0.45, sheet = 0.45) => {
+      if (this.sheets && sheet) this.sheets.burst(p.x, p.y, p.z, dx, up, dz, Math.min(7, 2 + Math.round(n / 22)), sheet);
+      this.blood.spray(p.x, p.y, p.z, Math.ceil(n * 1.3), 0x7a0404, dx, dz, sp, 1.5); this.blood.spawn(p.x, p.y, p.z, Math.ceil(n / 5), 0x4a0202, sp * 0.4, 1.3, -9.8, 0.6, up);
+      if (gib) this.gibs.burst(p.x, p.y, p.z, gib, dx, dz, sp * 0.7, gy);
+      const a = Math.atan2(dx, dz); for (let i = 0; i < 2 + n / 45; i++) { const q = 0.4 + Math.random() * 1.5, w = (Math.random() - 0.5) * 0.7; this.decals.add(p.x + (dx + w * dz) * q, p.z + (dz - w * dx) * q, 0.45 + Math.random() * 0.75, i === 0 ? 0 : 2, a - Math.PI / 2, gy); }
     };
-    const pool = (x, z, sz) => this.decals.add(x + (Math.random() - 0.5) * 0.2, z + (Math.random() - 0.5) * 0.2, sz, 1, undefined, gy);
-    const drip = (p, n = 1) => this.blood.spawn(p.x + (Math.random() - 0.5) * 0.08, p.y, p.z + (Math.random() - 0.5) * 0.08, n, 0x5a0303, 0.15, 1.4, -9.8, 0.1, 0.1);
-    const beat = Math.sin(this.t * 8.5) > 0.7 && Math.random() < 0.6;
     const E = this.execFired;
-    const poolEvery = (from, to, at, sz) => { if (f > from && f < to && f - (E.pool || 0) > 0.06) { E.pool = f; pool(at.x, at.z, sz); } };
+    // a pool: one stain that keeps growing while they bleed (not a stack of them), fed at its edge
+    const pool = (key, p, from, size, rate = 1) => { if (f < from) return; E.pools ||= {}; let P = E.pools[key]; if (!P) { P = E.pools[key] = { k: this.decals.i % this.decals.max }; this.decals.add(p.x, p.z, 0.05, 1, undefined, gy); P.d = this.decals.list[P.k]; P.d.grow = 1; } const s = size * Math.pow(Math.min(1, (f - from) * rate / (1 - from)), 0.55); if (this.decals.list[P.k] === P.d && s > P.d.size) { P.d.size = s; P.d.age = Math.min(P.d.age, 2); this.decals.place(P.k); } };
+    const drip = (p, n = 1, sp = 0.12) => this.blood.spawn(p.x + (Math.random() - 0.5) * 0.05, p.y, p.z + (Math.random() - 0.5) * 0.05, n, 0x4a0202, sp, 1.4, -9.8, 0.08, 0.05);
+    // a heart still going: each beat weaker than the last
+    const pulse = (from, to) => { if (f < from || f > to) return 0; const b = (f - from) * RULES.execTime * 1.9, n = Math.floor(b), k = 1 - (f - from) / (to - from); if (E.beat !== n) { E.beat = n; return k; } return 0; };
+    const dead = (from, by) => { if (G && G.pale) G.pale(Math.max(0, Math.min(1, (f - from) / by)) * 0.85); };
     if (ch === 'granny') {
-      once('kneel', 0.04, () => { sound.play('thud', pos.x, pos.z); say('"Time for bed…"'); });
-      once('set', 0.14, () => {
+      const tp = at(TRAP[0], 0.16, TRAP[2]), dx = Rt.x * TRAP[0] + F.x * 0.35, dz = Rt.z * TRAP[0] + F.z * 0.35, dl = Math.hypot(dx, dz) || 1, D = { x: dx / dl, z: dz / dl };
+      once('kneel', 0.02, () => { sound.play('grunt', kc.x, kc.z); say('"Time for bed…"'); });
+      once('grab', 0.17, () => { sound.play('pickup', pos.x, pos.z); });
+      once('gasp', 0.23, () => sound.play('scream', pos.x, pos.z, { pitch, len: 0.6 }));
+      once('set', 0.12, () => {
         if (this.execTrap) this.scene.remove(this.execTrap);
-        const g = makeExecTrap(); g.position.set(pos.x + F.x * 0.78, gy + 0.02, pos.z + F.z * 0.78); g.rotation.y = kc.yaw;
-        this.scene.add(g); this.execTrap = g; this.execTrapKey = victim.id; sound.play('click', pos.x, pos.z);
+        const g = makeExecTrap(); g.position.set(tp.x, gy + 0.02, tp.z); g.rotation.y = Math.atan2(D.x, D.z);
+        this.scene.add(g); this.execTrap = g; this.execTrapKey = victim.id; sound.play('trapset', tp.x, tp.z);
       });
-      once('scream', 0.3, () => sound.play('scream', pos.x, pos.z, { pitch, len: 1.4 }));
-      once('shove', 0.42, () => sound.play('swing', pos.x, pos.z));
-      const tp = V(pos.x + F.x * 0.78, gy + 0.22, pos.z + F.z * 0.78);
-      once('snap', 0.55, () => {
-        gush(tp, F.x, F.z, 140, 3.6, 16, 0.4); gush(tp, -F.z, F.x, 50, 2.6, 4); gush(tp, F.z, -F.x, 50, 2.6, 4);
-        pool(tp.x, tp.z, 1.2);
-        if (G) { jointWound(G, 'head', V(0, 0.1, 0.1), 0.11, { drip: 0.55, cut: { dir: V(1, 0, 0), len: 0.08, w: 0.025 } }); jointWound(G, 'head', V(0.02, 0.0, 0.11), 0.09, { drip: 0.7 }); jointWound(G, 'spine', V(0, 0.5, 0.1), 0.1, { drip: 0.4 }); G.all = 0.12; }
-        sound.play('thunk', tp.x, tp.z); sound.play('break', tp.x, tp.z); sound.play('hit', pos.x, pos.z, { pitch, down: true });
-        hard(1.2, 0.3); if (victim.id === this.myId) this.splat(1);
+      once('scream', 0.4, () => sound.play('scream', pos.x, pos.z, { pitch, len: 1.4 }));
+      once('shove', 0.5, () => { sound.play('swing', pos.x, pos.z); sound.play('grunt', kc.x, kc.z); });
+      if (this.execTrap && this.execTrap.userData.close) this.execTrap.userData.close(Math.max(0, Math.min(0.9, (f - 0.548) / 0.012 * 0.9)));
+      once('snap', 0.555, () => {
+        const p = jw('head', 0, [0, 0.08, 0.1]); gush(p, D.x, D.z, 130, 3.4, 12, 0.5, 0.5); gush(p, -D.z, D.x, 60, 2.6, 3, 0.35, 0.4); gush(p, D.z, -D.x, 60, 2.6, 3, 0.35, 0.4);
+        if (G) { jointWound(G, 'head', V(0.045, 0.1, 0.075), 0.055, { drip: 0.3, grow: 0.1, cut: { dir: V(0.25, 1, -0.2).normalize(), len: 0.055, w: 0.016 } }); jointWound(G, 'head', V(-0.05, 0.09, 0.07), 0.055, { drip: 0.34, grow: 0.1, cut: { dir: V(-0.3, 1, -0.25).normalize(), len: 0.06, w: 0.018 } }); jointWound(G, 'head', V(0, 0.02, 0.09), 0.06, { drip: 0.4, grow: 0.4 }); jointWound(G, 'spine', V(0, 0.42, 0.11), 0.09, { drip: 0.35, grow: 0.8 }); G.all = 0.35; }
+        sound.play('trap', tp.x, tp.z); sound.play('hit', pos.x, pos.z, { down: true }); hard(1.2, 0.3); if (victim.id === this.myId) this.splat(1); stain([KJ.L[2], 0.12], [KJ.R[2], 0.06]);
       });
-      if (this.execTrap && this.execTrap.userData.close) this.execTrap.userData.close(Math.max(0, Math.min(0.9, (f - 0.53) / 0.03 * 0.9)));
-      if (f > 0.56 && f < 0.88 && beat) this.blood.spray(tp.x, tp.y, tp.z, 6, 0x8a0505, F.x + (Math.random() - 0.5), F.z + (Math.random() - 0.5), 1.8, 0.8);
-      poolEvery(0.56, 0.95, tp, 0.9 + (f - 0.56) * 2);
-      once('done', 0.9, () => say('"Sweet dreams."'));
+      { const k = pulse(0.57, 0.8); if (k) { const p = jw('head', 0, [0, 0.07, 0.1]); this.blood.spray(p.x, p.y, p.z, Math.ceil(16 * k), 0x7a0404, D.x + (Math.random() - 0.5) * 0.6, D.z + (Math.random() - 0.5) * 0.6, 1.2 + 1.4 * k, 0.9); } }
+      if (f > 0.57 && Math.random() < 0.5) drip(jw('head', 0, [0, 0.08, 0.1]));
+      pool('a', tp, 0.565, 1.9); dead(0.62, 0.25);
+      once('done', 0.86, () => say('"Sweet dreams."'));
     } else if (ch === 'grandpa') {
-      const muzzle = () => { const c2 = jw('spine', 0.3); return V(kc.x + (c2.x - kc.x) * 0.6, c2.y + 0.45, kc.z + (c2.z - kc.z) * 0.6); };
-      once('pin', 0.03, () => { sound.play('grunt', kc.x, kc.z); say('"Stay down."'); });
-      once('beg', 0.16, () => sound.play('scream', pos.x, pos.z, { pitch: pitch * 1.1, len: 1.0 }));
-      once('pump1', 0.31, () => sound.play('click', kc.x, kc.z)); once('pump1b', 0.38, () => sound.play('kick', kc.x, kc.z));
+      once('pin', 0.03, () => { sound.play('grunt', kc.x, kc.z); say('"Stay down."'); }); once('roll', 0.12, () => sound.play('thud', pos.x, pos.z));
+      once('beg', 0.24, () => sound.play('scream', pos.x, pos.z, { pitch, len: 0.6 })); once('pump1', 0.31, () => sound.play('rack', kc.x, kc.z)); once('beg2', 0.42, () => sound.play('scream', pos.x, pos.z, { pitch, len: 1.2 }));
       const blast = (pt, head) => {
-        const m = muzzle(); this.sparks.spawn(m.x, m.y, m.z, 24, 0xffd27a, 3, 0.12, -2, 0.4);
-        sound.play('shotgun', kc.x, kc.z); sound.play('thunk', pt.x, pt.z);
-        for (let i = 0; i < 6; i++) { const a = kc.yaw + (Math.random() - 0.5) * 2.6; gush(pt, Math.sin(a), Math.cos(a), 45, 4.2, i < 3 ? (head ? 6 : 7) : 0, 0.5); }
-        pool(pt.x, pt.z, 1.4);
-        hard(1.3, 0.3); if (victim.id === this.myId) this.splat(1);
-        if (K.id === this.myId && this.view) this.view.userData.bloody = 1;
+        const m = at(0.05, 0.95, 0.75); this.sparks.spawn(m.x, m.y, m.z, 22, 0xffd27a, 3, 0.1, -2, 0.4); this.smoke.spawn(m.x, m.y, m.z, 4, 0x6a6a70, 0.7, 1.3, 0.5, 0.6);
+        sound.one('shotgun', kc.x, kc.z); sound.play('hit', pt.x, pt.z, { down: true });
+        gush(pt, F.x, F.z, 150, 4.6, head ? 11 : 9, 0.4, 0.6); for (const s of [-1, 1]) gush(pt, F.x * 0.5 + Rt.x * s * 0.85, F.z * 0.5 + Rt.z * s * 0.85, 60, 3.4, 3, 0.35, 0.4);
+        hard(1.3, 0.3); if (victim.id === this.myId) this.splat(1); stain([KJ.spine2 || KJ.spine, 0.1, 0.8], [KJ.L[2], 0.07]);
       };
-      once('blast1', 0.48, () => {
-        const pt = jw('spine', 0.3); blast(pt, false);
-        if (G) { for (const [a, h] of [[0, 0.55], [0.4, 0.75], [-0.35, 0.35], [0.1, 0.15]]) G.add(torsoPoint(G, a, h), 0.1 + Math.random() * 0.04, { cut: slashAt(a, Math.random() * 3, 0.05, 0.03), drip: 0.4 }); G.all = 0.3; }
-      });
-      once('gurgle', 0.53, () => sound.play('scream', pos.x, pos.z, { pitch: pitch * 0.7, len: 0.6 }));
-      once('pump2', 0.6, () => sound.play('click', kc.x, kc.z)); once('pump2b', 0.66, () => sound.play('kick', kc.x, kc.z));
-      once('blast2', 0.74, () => {
-        const pt = jw('head', 0.1); blast(pt, true); this.gibs.burst(pt.x, pt.y, pt.z, 5, F.x, F.z, 3, gy);
-        if (G) { jointWound(G, 'head', V(0, 0.12, 0.08), 0.14, { drip: 0.5, cut: { dir: V(0.7, 0.7, 0).normalize(), len: 0.07, w: 0.04 } }); jointWound(G, 'head', V(0, 0.15, -0.06), 0.12, { drip: 0.4 }); G.all = 0.45; }
-      });
-      if (f > 0.5 && f < 0.95 && beat) { const pt = jw('spine', 0.3); this.blood.spawn(pt.x, pt.y, pt.z, 5, 0x8a0505, 1.2, 0.8, -9.8, 0.3, 1.4); }
-      poolEvery(0.5, 0.98, jw('spine', 0.2), 1.0 + (f - 0.5) * 2.2);
+      once('blast1', 0.482, () => { blast(jw('spine', 0, [0, 0.3, 0.12]), false);
+        if (G) { G.add(torsoPoint(G, 0.05, 0.55), 0.12, { cut: { dir: V(1, 0.3, 0).normalize(), len: 0.034, w: 0.034 }, drip: 0.3, grow: 0.3 }); for (let i = 0; i < 4; i++) { const a = -0.55 + i * 0.36; G.add(torsoPoint(G, a, 0.35 + Math.random() * 0.42), 0.04 + Math.random() * 0.02, { cut: { dir: V(1, 0, 0), len: 0.007, w: 0.008 }, drip: 0.16, grow: 0.5 }); } G.all = 0.3; } });
+      once('gurgle', 0.55, () => sound.play('scream', pos.x, pos.z, { pitch, len: 0.5 })); once('pump2', 0.6, () => sound.play('rack', kc.x, kc.z));
+      once('blast2', 0.742, () => { blast(jw('head', 0, [0, 0.12, 0.06]), true);
+        if (G) { jointWound(G, 'head', V(0.03, 0.14, 0.07), 0.1, { drip: 0.25, grow: 0.15, cut: { dir: V(0.6, 0.8, 0).normalize(), len: 0.045, w: 0.036 } }); jointWound(G, 'head', V(-0.03, 0.1, -0.07), 0.12, { drip: 0.2, grow: 0.3 }); G.all = 0.45; } });
+      { const k = pulse(0.5, 0.735); if (k) { const p = jw('spine', 0, [0, 0.3, 0.14]); this.blood.spawn(p.x, p.y, p.z, Math.ceil(12 * k), 0x7a0404, 0.6 + 0.8 * k, 0.9, -9.8, 0.2, 1.5 * k); } }
+      pool('a', jw('spine', 0, [0, 0.25, 0]), 0.5, 1.7); pool('b', jw('head', 0, [0, 0.12, 0]), 0.755, 1.35, 1.3); dead(0.76, 0.2);
       once('done', 0.86, () => say('"Last round."'));
     } else if (ch === 'slendrina') {
-      once('rise', 0.06, () => sound.play('whisper', kc.x, kc.z));
-      once('choke', 0.18, () => sound.play('scream', pos.x, pos.z, { pitch: pitch * 0.85, len: 0.9 }));
-      once('look', 0.3, () => say('"Look at me."'));
-      once('eyes', 0.45, () => { if (G) for (const sx of [-0.035, 0.035]) jointWound(G, 'head', V(sx, 0.115, 0.095), 0.024, { drip: 0.2, grow: 3 }); });
-      once('nose', 0.58, () => { if (G) jointWound(G, 'head', V(0, 0.05, 0.105), 0.03, { drip: 0.35, grow: 2 }); });
-      if (f > 0.45 && f < 0.86 && Math.random() < 0.5) drip(jw('head', 0.1));
-      once('snap', 0.72, () => {
-        sound.play('break', pos.x, pos.z); sound.play('thunk', pos.x, pos.z);
-        const m = jw('head', 0.05); this.blood.spray(m.x, m.y, m.z, 40, 0x7a0404, -F.x, -F.z, 2.2, 1);
-        if (G) { jointWound(G, 'head', V(0, -0.02, 0.06), 0.07, { drip: 0.5 }); G.all = 0.08; }
-        hard(1, 0.25); if (victim.id === this.myId) this.splat(0.7);
-      });
-      once('drop', 0.88, () => { sound.play('thud', pos.x, pos.z); sound.play('drop', pos.x, pos.z); });
-      poolEvery(0.88, 1, jw('head'), 0.7);
+      once('rise', 0.03, () => sound.play('whisper', kc.x, kc.z)); once('lift', 0.17, () => { sound.play('fade', pos.x, pos.z, { on: true }); sound.play('scream', pos.x, pos.z, { pitch, len: 0.6 }); });
+      once('look', 0.32, () => { say('"Look at me."'); sound.play('whisper', kc.x, kc.z, { pitch: 0.8 }); }); once('choke', 0.46, () => sound.play('scream', pos.x, pos.z, { pitch, len: 0.5 }));
+      once('eyes', 0.42, () => { if (G) for (const sx of [-0.033, 0.033]) jointWound(G, 'head', V(sx, 0.095, 0.092), 0.02, { drip: 0.22, grow: 1.4 }); });
+      once('nose', 0.52, () => { if (G) { jointWound(G, 'head', V(0.004, 0.055, 0.105), 0.017, { drip: 0.16, grow: 1.4 }); jointWound(G, 'head', V(0.08, 0.075, 0.0), 0.017, { drip: 0.25, grow: 1.6 }); } });
+      if (f > 0.5 && f < 0.74 && Math.random() < 0.18) drip(jw('head', 0, [0, 0, 0.1]));
+      once('snap', 0.72, () => { sound.play('trap', pos.x, pos.z, { vol: 0.35 }); sound.play('hit', pos.x, pos.z, { down: true, vol: 0.8 }); const m = jw('head', 0, [0, 0.03, 0.1]); gush(m, -F.x * 0.4 + Rt.x * 0.8, -F.z * 0.4 + Rt.z * 0.8, 26, 1.6, 0, 0.05, 0.13);
+        if (G) { jointWound(G, 'head', V(0.05, -0.045, 0.045), 0.045, { drip: 0.35, grow: 0.5, cut: { dir: V(1, 0.15, -0.4).normalize(), len: 0.035, w: 0.007 } }); jointWound(G, 'head', V(0, 0.025, 0.098), 0.026, { drip: 0.3, grow: 0.4 }); G.all = 0.06; } hard(1, 0.28); if (victim.id === this.myId) this.splat(0.7); });
+      once('feet', 0.8, () => sound.play('step', pos.x, pos.z, { vol: 0.4 })); once('drop', 0.925, () => sound.play('thud', pos.x, pos.z)); pool('a', jw('head'), 0.935, 0.7); dead(0.74, 0.2);
     } else if (ch === 'angeline') {
-      once('hush', 0.05, () => sound.play('whisper', kc.x, kc.z));
-      once('say', 0.14, () => say('"Hush now…"'));
-      once('hum2', 0.3, () => sound.play('whisper', kc.x, kc.z));
-      const back = () => { const p = jw('spine', 0.32); p.x += F.x * 0.14; p.z += F.z * 0.14; return p; };
-      once('claws', 0.55, () => {
-        const p = back(); gush(p, F.x, F.z, 150, 4.5, 12, 0.7);
-        sound.play('thunk', p.x, p.z); sound.play('kick', p.x, p.z); sound.play('scream', pos.x, pos.z, { pitch, len: 1.4 });
-        if (G) { for (const [a, h] of [[Math.PI, 0.45], [Math.PI - 0.45, 0.62], [Math.PI + 0.4, 0.3]]) G.add(torsoPoint(G, a, h), 0.12, { cut: slashAt(a, 1.4, 0.09, 0.022), drip: 0.6 }); jointWound(G, 'head', V(0, 0.03, 0.1), 0.03, { drip: 0.4 }); G.all = 0.2; }
-        hard(1.1, 0.28); if (victim.id === this.myId) this.splat(1);
-      });
-      if (f > 0.56 && f < 0.86 && beat) { const p = back(); this.blood.spray(p.x, p.y, p.z, 10, 0x8a0505, F.x, F.z, 2.4, 0.9); }
-      if (f > 0.55 && f < 0.85 && Math.random() < 0.4) drip(back());
-      once('knees', 0.83, () => sound.play('thud', pos.x, pos.z));
-      once('fall', 0.93, () => sound.play('drop', pos.x, pos.z));
-      poolEvery(0.6, 1, back(), 0.8 + (f - 0.6) * 2);
+      once('hush', 0.03, () => sound.play('whisper', kc.x, kc.z)); once('cry', 0.12, () => sound.play('scream', pos.x, pos.z, { pitch, len: 0.5 })); once('say', 0.24, () => say('"Hush now…"')); once('hum2', 0.36, () => sound.play('whisper', kc.x, kc.z, { pitch: 1.2 }));
+      const back = () => jw('spine', 0, [0.03, 0.31, -0.13]);
+      once('claws', 0.549, () => { const p = back(); gush(p, F.x, F.z, 130, 3.8, 8, 0.5, 0.55); const p2 = jw('spine', 0, [0, 0.3, 0.14]); gush(p2, -F.x, -F.z, 40, 1.8, 0, 0.2, 0.28);
+        sound.play('hit', p.x, p.z, { down: true }); sound.play('trap', p.x, p.z, { vol: 0.3 }); sound.play('scream', pos.x, pos.z, { pitch, len: 1.4 });
+        if (G) { for (let i = 0; i < 4; i++) G.add(torsoPoint(G, Math.PI - 0.42 + i * 0.27, 0.6 - i * 0.03), 0.055, { cut: { dir: V(0.12, 1, 0).normalize(), len: 0.05 + Math.random() * 0.02, w: 0.0105 }, drip: 0.45, grow: 0.25 }); jointWound(G, 'head', V(0, 0.025, 0.098), 0.022, { drip: 0.3, grow: 1.6 }); G.all = 0.2; }
+        hard(1.1, 0.28); if (victim.id === this.myId) this.splat(1); stain([KJ.R[2], 0.2], [KJ.R[1], 0.12], [KJ.L[2], 0.08], [KJ.spine2 || KJ.spine, 0.16, 0.9]); });
+      { const k = pulse(0.565, 0.82); if (k) { const p = back(); this.blood.spray(p.x, p.y, p.z, Math.ceil(16 * k), 0x7a0404, F.x + (Math.random() - 0.5) * 0.5, F.z + (Math.random() - 0.5) * 0.5, 1 + 1.6 * k, 0.8); } } if (f > 0.56 && f < 0.92 && Math.random() < 0.4) drip(back());
+      once('knees', 0.84, () => sound.play('thud', pos.x, pos.z, { vol: 0.6 })); once('fall', 0.932, () => sound.play('thud', pos.x, pos.z)); pool('a', at(0, 0, 1.0), 0.58, 1.9); dead(0.7, 0.2);
     } else if (ch === 'nosferatu') {
-      once('grab', 0.06, () => sound.play('grunt', kc.x, kc.z));
-      once('say', 0.16, () => say('"Be still."'));
-      const neck = () => { const p = jw('head', 0.06); p.x -= Rt.x * 0.06; p.z -= Rt.z * 0.06; return p; }; // (his left: away from the close-up camera)
-      once('bite', 0.32, () => {
-        const p = neck(); this.blood.spray(p.x, p.y, p.z, 45, 0x8a0505, -Rt.x, -Rt.z, 3, 1.1); this.blood.spray(p.x, p.y, p.z, 30, 0x7a0404, F.x * 0.5 - Rt.x, F.z * 0.5 - Rt.z, 2.4, 1);
-        sound.play('thunk', p.x, p.z); sound.play('scream', pos.x, pos.z, { pitch, len: 1.6 });
-        if (G) jointWound(G, 'head', V(-0.06, 0.02, 0.02), 0.06, { drip: 0.7, cut: { dir: V(0, 1, 0.3).normalize(), len: 0.035, w: 0.02 } });
-        hard(0.9, 0.2); if (victim.id === this.myId) this.splat(0.8);
-      });
-      if (f > 0.34 && f < 0.8) { if (Math.random() < 0.6) drip(neck(), 1); if (Math.sin(this.t * 4) > 0.97) sound.play('thud', pos.x, pos.z); }
-      once('rip', 0.8, () => {
-        const p = neck(); gush(p, -Rt.x, -Rt.z, 160, 4.8, 14, 0.9);
-        sound.play('break', p.x, p.z); sound.play('thunk', p.x, p.z);
-        if (G) { jointWound(G, 'head', V(-0.06, 0.0, 0.04), 0.13, { drip: 0.8, cut: { dir: V(0, 1, 0), len: 0.07, w: 0.04 } }); G.all = 0.25; }
-        hard(1.2, 0.3); if (victim.id === this.myId) this.splat(1);
-        if (K.id === this.myId && this.view) this.view.userData.bloody = 1;
-      });
-      once('fall', 0.88, () => sound.play('drop', pos.x, pos.z));
-      poolEvery(0.86, 1, neck(), 1.1);
+      once('grab', 0.1, () => { sound.play('grunt', kc.x, kc.z); sound.play('pickup', pos.x, pos.z); }); once('up', 0.17, () => sound.play('scream', pos.x, pos.z, { pitch, len: 0.6 })); once('say', 0.22, () => say('"Be still."'));
+      const neck = (o = 0) => jw('head', 0, [-0.06, -0.04, 0.02 + o]);
+      once('bite', 0.325, () => { const p = neck(); gush(p, Rt.x * 0.9 + F.x * 0.4, Rt.z * 0.9 + F.z * 0.4, 46, 2.6, 0, 0.3, 0.26); sound.play('hit', p.x, p.z, { vol: 0.7 }); sound.play('scream', pos.x, pos.z, { pitch, len: 1.5 });
+        if (G) { jointWound(G, 'head', V(-0.055, -0.045, 0.03), 0.045, { drip: 0.6, grow: 1.2, cut: { dir: V(0.3, 0.3, 1).normalize(), len: 0.018, w: 0.009 } }); jointWound(G, 'spine', V(-0.09, 0.42, 0.06), 0.06, { drip: 0.4, grow: 5 }); } hard(0.9, 0.2); if (victim.id === this.myId) this.splat(0.8); if (KJ.head) stain([KJ.head, 0.07]); });
+      if (f > 0.34 && f < 0.8) { if (Math.random() < 0.35) drip(neck()); const b = pulse(0.34, 0.79); if (b) sound.one('heart', undefined, undefined, { vol: 0.25 + b * 0.8 }); }
+      once('rip', 0.803, () => { const p = neck(); gush(p, Rt.x * 0.8 + F.x * 0.5, Rt.z * 0.8 + F.z * 0.5, 150, 4.2, 9, 0.7, 0.55); sound.play('hit', p.x, p.z, { down: true }); sound.play('roar', kc.x, kc.z);
+        if (G) { jointWound(G, 'head', V(-0.05, -0.035, 0.045), 0.09, { drip: 0.6, grow: 0.15, cut: { dir: V(0.25, 0.9, 0.35).normalize(), len: 0.045, w: 0.03 } }); G.all = 0.28; } hard(1.2, 0.3); if (victim.id === this.myId) this.splat(1); stain([KJ.head, 0.14], [KJ.R[2], 0.12], [KJ.L[2], 0.1], [KJ.spine2 || KJ.spine, 0.14, 0.9]); });
+      { const k = f > 0.81 ? pulse(0.81, 0.99) : 0; if (k) { const p = neck(); this.blood.spray(p.x, p.y, p.z, Math.ceil(18 * k), 0x7a0404, Rt.x + (Math.random() - 0.5) * 0.4, Rt.z + (Math.random() - 0.5) * 0.4, 1.2 + 1.6 * k, 0.8); } }
+      once('knees', 0.87, () => sound.play('thud', pos.x, pos.z, { vol: 0.6 })); once('fall', 0.932, () => sound.play('thud', pos.x, pos.z)); pool('a', neck(), 0.94, 1.5, 1.4); dead(0.5, 0.3);
     } else if (ch === 'father') {
-      once('static', 0.04, () => sound.play('whisper', kc.x, kc.z));
-      once('lift', 0.12, () => sound.play('grunt', pos.x, pos.z));
-      once('scream', 0.3, () => sound.play('scream', pos.x, pos.z, { pitch, len: 1.8 }));
-      once('pierce', 0.62, () => {
-        for (const [u, s2] of [[0.25, 1], [0.45, 1], [0.35, -1], [0.55, -1]]) { const p = jw('spine', u); p.x += F.x * 0.12 * s2; p.z += F.z * 0.12 * s2; gush(p, F.x * s2, F.z * s2, 60, 3.6, 4, 0.2); }
-        sound.play('thunk', pos.x, pos.z); sound.play('kick', pos.x, pos.z); sound.play('break', pos.x, pos.z);
-        if (G) { for (const [a, h] of [[0, 0.3], [0.4, 0.6], [Math.PI, 0.4], [Math.PI - 0.5, 0.65]]) G.add(torsoPoint(G, a, h), 0.11, { cut: { dir: V(0, 1, 0), len: 0.03, w: 0.035 }, drip: 0.6 }); jointWound(G, 'head', V(0, 0.03, 0.1), 0.03, { drip: 0.45 }); G.all = 0.3; }
-        hard(1.2, 0.3); if (victim.id === this.myId) this.splat(1);
-      });
-      if (f > 0.62 && f < 0.88) { const p = jw('spine', 0.1); if (Math.random() < 0.8) drip(p, 2); if (f - (E.pool || 0) > 0.05) { E.pool = f; pool(pos.x, pos.z, 0.5 + (f - 0.62) * 3); } }
-      once('drop', 0.88, () => { sound.play('thud', pos.x, pos.z); sound.play('drop', pos.x, pos.z); const p = jw('spine'); gush(V(p.x, gy + 0.2, p.z), F.x, F.z, 50, 2, 3, 0.2); pool(p.x, p.z, 1.6); });
+      once('static', 0.04, () => sound.play('whisper', kc.x, kc.z, { pitch: 0.75 })); once('take', 0.13, () => { sound.play('swing', pos.x, pos.z); sound.play('scream', pos.x, pos.z, { pitch, len: 0.5 }); }); once('scream', 0.3, () => sound.play('scream', pos.x, pos.z, { pitch, len: 1.8 })); once('creak', 0.44, () => sound.play('creak', pos.x, pos.z));
+      once('pierce', 0.618, () => { for (const [x, u] of [[0.08, 0.3], [-0.07, 0.17]]) { const p = jw('spine', 0, [x, u, -0.14]), q = jw('spine', 0, [x, u, 0.14]); gush(p, F.x, F.z, 85, 3.8, 5, 0.25, 0.5); gush(q, -F.x, -F.z, 30, 1.8, 0, 0.1, 0.24); }
+        sound.play('hit', pos.x, pos.z, { down: true }); sound.play('trap', pos.x, pos.z, { vol: 0.4 }); sound.play('scream', pos.x, pos.z, { pitch, len: 0.6 });
+        if (G) { for (const [x, u] of [[0.08, 0.3], [-0.07, 0.17]]) for (const z of [0.115, -0.115]) jointWound(G, 'spine', V(x, u, z), 0.085, { cut: { dir: V(0, 1, 0), len: 0.03, w: 0.03 }, drip: 0.6, grow: 0.3 }); jointWound(G, 'head', V(0, 0.025, 0.098), 0.026, { drip: 0.3, grow: 1.4 }); G.all = 0.28; }
+        hard(1.2, 0.3); if (victim.id === this.myId) this.splat(1); });
+      { const k = pulse(0.63, 0.82); if (k) { const p = jw('spine', 0, [0, 0.2, -0.14]); this.blood.spray(p.x, p.y, p.z, Math.ceil(14 * k), 0x7a0404, F.x, F.z, 1 + 1.4 * k, 0.8); } } if (f > 0.62 && f < 0.88 && Math.random() < 0.7) drip(jw(Math.random() < 0.5 ? 'knL' : 'knR', 0, [0, -0.45, 0]), 1);
+      pool('a', at(0, 0, 1.0), 0.66, 1.2); once('land', 0.913, () => { sound.play('thud', pos.x, pos.z); }); once('drop', 0.978, () => { sound.play('thud', pos.x, pos.z); const p = jw('spine'); gush(V(p.x, gy + 0.12, p.z), F.x, F.z, 40, 1.6, 0, 0.15, 0.25); }); pool('b', jw('spine'), 0.978, 1.6, 2); dead(0.66, 0.2);
     }
     this.blood.ground = 0;
   }
-
-  // the gore every execution shares: the wound opens, keeps pumping, a pool spreads under the body
-  // and the killing blow comes with a burst, flying chunks and a beat of slow motion
   execGore(victim, K, f, ch, pos, once) {
     const T = { butcher: [0.5, 0.72], bateman: [0.5, 0.72], chucky: [0.3, 0.75], foreman: [0.3, 0.55], harrower: [0.32, 0.5], lamplighter: [0.32, 0.5], wisp: [0.45, 0.8], slimer: [0.35, 0.75] }[ch] || [0.35, 0.7];
     const [wound, kill] = T, mine = victim.id === this.myId || K.id === this.myId;
@@ -2501,6 +2476,7 @@ this.earX = me.x; this.earZ = me.z;
             let dx = kp ? e.x - kp.x : Math.random() - 0.5, dz = kp ? e.z - kp.z : Math.random() - 0.5; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
             const gy = hc ? hc.h || 0 : 0; this.blood.ground = gy;
             // 1.7.0: the blow opens a gash where it landed, blood is thrown off the weapon's path, a mist and bits of flesh
+            if (this.sheets) this.sheets.burst(e.x, (hc && hc.h || 0) + 1.2, e.z, dx, 0.25, dz, e.down ? 5 : 3, e.down ? 0.5 : 0.36);
             if (hc && hc.rig.gore) { const a = Math.atan2(-dx, -dz) - hc.yaw; hitWound(hc.rig.gore, a, !!e.down); if (e.down) hitWound(hc.rig.gore, a + 0.5, true); }
             this.blood.spray(e.x, gy + 1.2, e.z, 90, 0x6a0303, dx, dz, 5, 1.4);
             this.blood.spray(e.x, gy + 1.15, e.z, 30, 0x8a0606, -dz * 0.6 + dx * 0.5, dx * 0.6 + dz * 0.5, 3.2, 1.1);

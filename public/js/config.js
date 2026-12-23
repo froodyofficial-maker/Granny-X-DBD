@@ -538,6 +538,7 @@ export const INBOX = [
       'This one is all about how the game looks and sounds.',
       'Mara, Eli, June and Tom\u00e1s are real human models now, with motion-captured walking, running and limping. So are the people who used to live on Mistletoe Lane.',
       'Every sound effect is new, made from real recordings: hits, screams, pallets, hooks, generators, and footsteps on wood, snow, stone and grass. Walls and distance muffle them. New chase music too.',
+      'All six executions are new films. Bodies and hands no longer pass through each other, and wounds, blood pools and splatter are far more realistic. Watch them again from your Profile.',
       'Real cars on Mistletoe Lane, better roads, rocks, bushes and trees, and cleaner outlines.',
       'Outfits are clothes now, not boxes stuck on top. You keep everything you bought.',
       'Phones draw less than before, so it should run smoother. On PC the game opens fullscreen: F11 or Settings to change it.',

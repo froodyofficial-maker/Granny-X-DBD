@@ -989,6 +989,7 @@ const real = makeVictimCar(); if (real) cars.push({ m: F.base.clone(), c: R.pick
   }
 
   function flush() {
+    const CHUNK = /^(h:|gore|guts|organ|bone|gloss|satin|matte|metal|cloth|leather|skin)/, near = [], carMeshes = [];
     const std = (o = {}) => lite ? new THREE.MeshLambertMaterial({ vertexColors: true, map: o.map || null, side: o.side || THREE.FrontSide, transparent: !!o.transparent, opacity: o.opacity ?? 1 })
       : new THREE.MeshStandardMaterial({ vertexColors: true, map: o.map || null, normalMap: o.normalMap || null, roughness: o.rough ?? 0.85, metalness: o.metal ?? 0, side: o.side || THREE.FrontSide, transparent: !!o.transparent, opacity: o.opacity ?? 1, emissive: o.emissive ?? 0x000000, depthWrite: o.depthWrite ?? true });
     const T2 = n => tex(n), wp = [0, 1, 2].map(wallpaper);
@@ -1005,13 +1006,17 @@ const real = makeVictimCar(); if (real) cars.push({ m: F.base.clone(), c: R.pick
       paper0: () => std({ map: wp[0], rough: 0.9 }), paper1: () => std({ map: wp[1], rough: 0.9 }), paper2: () => std({ map: wp[2], rough: 0.9 }),
     };
     for (const k in B.g) {
-      const list = B.g[k]; if (!list.length) continue;
+      const list0 = B.g[k]; if (!list0.length) continue;
+      // 1.9.0: the dead and what's left of them, the furniture's small parts: one mesh per 20 m square, drawn only when it's near and in view
+      const chunky = CHUNK.test(k), sq = new Map(); if (chunky) for (const it of list0) { if (!it.at) { const g = it.geo; if (!g.boundingSphere) g.computeBoundingSphere(); it.at = g.boundingSphere.center.clone().applyMatrix4(it.matrix); } const q = Math.floor(it.at.x / 20) + ',' + Math.floor(it.at.z / 20); if (!sq.has(q)) sq.set(q, []); sq.get(q).push(it); }
+      for (const list of chunky ? sq.values() : [list0]) {
       const material = k.startsWith('w:') ? wallMat(k.slice(2)) : k.startsWith('h:') ? Object.assign(BODY_MATS[k].clone(), { vertexColors: true, onBeforeCompile: () => {} }) : (MATS[k] || MATS.satin)();
       if (k.startsWith('w:')) { material.vertexColors = true; material.needsUpdate = true; }
       const geo = mergeGeos(list), mesh = new THREE.Mesh(geo, material); mesh.name = 'x:' + k;
       mesh.castShadow = !['emit', 'glass', 'road', 'floor', 'rug', 'plaster', 'ice', 'concrete'].includes(k) && !k.startsWith('paper'); mesh.receiveShadow = k !== 'emit';
       if (k === 'glass' || k === 'ice') mesh.renderOrder = 2;
-      scene.add(mesh);
+      scene.add(mesh); if (chunky) { const b = geo.boundingSphere; near.push({ m: mesh, x: b.center.x, z: b.center.z, r: b.radius }); }
+      }
     }
     // 1.9.0: the parked cars: the real model, every car of a kind in one draw per material, snow lying on them outside
     for (const snow of [true, false]) {
@@ -1020,7 +1025,7 @@ const real = makeVictimCar(); if (real) cars.push({ m: F.base.clone(), c: R.pick
       for (const [mt, items] of by) {
         let mm = lite ? new THREE.MeshLambertMaterial({ map: mt.map, color: mt.color, transparent: mt.transparent, opacity: mt.opacity, side: mt.side }) : mt.clone(); if (snow) snowTop(mm);
         const im = new THREE.InstancedMesh(mergeGeos(items), mm, list.length); list.forEach((c, i) => { im.setMatrixAt(i, c.m); im.setColorAt(i, new THREE.Color(c.c)); });
-        im.castShadow = !mt.transparent; im.receiveShadow = true; im.name = 'x:car'; im.computeBoundingSphere(); scene.add(im);
+        im.castShadow = !mt.transparent; im.receiveShadow = true; im.name = 'x:car'; im.computeBoundingSphere(); im.frustumCulled = false; scene.add(im); carMeshes.push({ im, list });
       }
     }
     // the stall signs
@@ -1037,7 +1042,7 @@ const real = makeVictimCar(); if (real) cars.push({ m: F.base.clone(), c: R.pick
       }
       return items.length ? mergeGeos(items) : null;
     };
-    const wet = bloodTex('wet'), soaked = bloodTex('snow');
+    const ba = tex('bloodatlas'), wet = ba, soaked = { map: ba.map.userData.snow() }; // (baked: painting them took phones a second or more)
     const decalMat = (map, o = {}) => lite ? new THREE.MeshLambertMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, emissive: 0x0a0000 })
       : new THREE.MeshStandardMaterial({ map, normalMap: o.normalMap || null, vertexColors: true, transparent: true, depthWrite: false, roughness: o.rough ?? 0.14, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, emissive: 0x080000 });
     // where each one lands: wet on floors, boards and walls; soaked into the snow and the tablecloths
@@ -1053,12 +1058,20 @@ const real = makeVictimCar(); if (real) cars.push({ m: F.base.clone(), c: R.pick
     }
     // what the camera and the snow test against: roofs, ceilings, chimneys (never drawn)
     if (proxy.length) { const pm = new THREE.Mesh(mergeGeos(proxy), new THREE.MeshBasicMaterial({ visible: false })); pm.updateMatrixWorld(true); W.glb = pm; }
-    W.fx.xmas = { lights };
+    W.fx.xmas = { lights, near, carMeshes, reach: lite ? 24 : 48 };
   }
 }
 
 // the lights of the houses: candles and fires flicker, a few lamps stutter, the tree lights breathe
-export function updateXmas(X, t, dk) {
+export function updateXmas(X, t, dk, eye) {
+  if (eye && t - (X.cullT || -1) > 0.3) {
+    X.cullT = t; const cm = new THREE.Matrix4(), cc = new THREE.Color();
+    for (const n of X.near) n.m.visible = Math.hypot(n.x - eye.x, n.z - eye.z) - n.r < X.reach;
+    for (const c of X.carMeshes) { // the nearest cars first, the rest not drawn at all
+      const L = c.list.filter(q => Math.hypot(q.m.elements[12] - eye.x, q.m.elements[14] - eye.z) < X.reach * 1.5); c.im.count = L.length; c.im.visible = L.length > 0;
+      const key = L.map(q => c.list.indexOf(q)).join(); if (key !== c.key) { c.key = key; L.forEach((q, i) => { c.im.setMatrixAt(i, q.m); c.im.setColorAt(i, cc.set(q.c)); }); c.im.instanceMatrix.needsUpdate = true; if (c.im.instanceColor) c.im.instanceColor.needsUpdate = true; }
+    }
+  }
   for (const o of X.lights) {
     let k = 1;
     if (o.kind === 'fire') k = 0.75 + Math.sin(t * 9 + o.ph) * 0.12 + Math.sin(t * 23 + o.ph * 2) * 0.1;

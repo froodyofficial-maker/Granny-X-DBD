@@ -224,7 +224,7 @@ export function buildThemeExtras(W, M, quality, R) {
     W.fx.bulbs.forEach(([x, y, z, k], i) => sets[(((k + i) % palette.length) + palette.length) % palette.length].push([x, y, z, i]));
     W.fx.bulbSets = sets.map((list, c) => {
       const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(palette[c]).multiplyScalar(3), toneMapped: false });
-      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), m, Math.max(1, list.length));
+      const im = new THREE.InstancedMesh(lite ? new THREE.OctahedronGeometry(0.1) : new THREE.SphereGeometry(0.09, 8, 6), m, Math.max(1, list.length));
       list.forEach(([x, y, z], i) => im.setMatrixAt(i, M4(x, y, z))); im.count = list.length; scene.add(im);
       return { m, base: new THREE.Color(palette[c]).multiplyScalar(3) };
     });
@@ -238,7 +238,7 @@ export function buildThemeExtras(W, M, quality, R) {
 export function updateThemeFx(W, t, dt, follow) {
   const F = W.fx; if (!F) return;
   const dk = W.darkK || 0;
-  if (F.xmas) updateXmas(F.xmas, t, dk);
+  if (F.xmas) updateXmas(F.xmas, t, dk, follow);
   if (F.bulbSets) F.bulbSets.forEach((s, i) => { const on = (Math.sin(t * 2.2 + i * 1.3) > -0.6 ? 1 : 0.35) * (1 - dk * 0.92); s.m.color.copy(s.base).multiplyScalar(on); });
   const wrap = (P, fn) => {
     if (!P || !follow) return;

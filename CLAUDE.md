@@ -232,6 +232,27 @@ Devlog banner "ANGELINE · SLENDRINA'S MOTHER IS HERE" rendered in-engine.
   invite list (`renderLobbyInvite`); chest lid underside; first-person sawed-off (`killerViewParts(.., sawed)` + rebuild); take over after escaping;
   bots skip far rescues once a gate is open; `#show-drag > span` (the scrambled text was its nested span positioned on top of itself).
 - Devlog banner: tools/test/devlog170-page.js (Grandpa's Last Round).
+- 1.9.0 "polish update" (APK VC 38, exe unpackDirName GrannyxDBD-1.9.0; next APK is VC 39). The owner took the game down on Game Jolt after
+  "AI slop" comments and asked for AAA looks, fixed sounds, phones kept light, auto fullscreen on PC, and all executions + gore reworked:
+  - Humans (`human.js`, models/h_*.glb, human_anims.bin): Microsoft Rocketbox avatars (MIT) with mocap. A hidden procedural rig (`bareRig`) is
+    retargeted onto the Biped skeleton and blended with the clips. `R.j` are stand-in joints with the old axes; `R.gore` works through `goreM`.
+    Outfits on humans = fabric tints (uTop/uBot/uPat) + ghost/toolbelt only; the boxy attachments are gone. Rebuild: tools/humans/*.py (bpy).
+  - Sounds (`audio.js`, audio/sfx.bin): CC0 recordings layered by tools/sfx/build.py; sources in CREDITS.md. Phones decode at 24 kHz, 3 takes max.
+  - Executions: `mori.js` = keyed tracks (`track`), one film per killer { place, victim, ik, killer, shots } in the killer's frame [right, up, forward]
+    (world x = -right at yaw 0). `exec.js` = two-bone IK for killer and victim (`reach`/`ik`: `on` a joint of the other rig or `at` a point, `aim` turns
+    the hand), `unbend` (undo last frame's bends BEFORE the clip runs, or they pile up), the Father's tendrils, `handsUp` (hands lie on the floor).
+    Both `st.exec` need `other` (the counterpart's rig) and `st.floor`. `TRAP` = where Granny's trap lies.
+    Check changes with tools/test: `mori-page.js` (contact sheet + CLIP meter: winding-number overlap, floor, jumps), `moriclose-page.js` (contacts from
+    four sides), `morifx-page.js` (with the blood), all through render-devlog.mjs; `Q=low node moritest.mjs <killer> <map> <prefix> [f list]` in a match.
+  - Gore: `gore.js` body shader (bruise, lip, fat, muscle, wet film with relief; `snap` puts a wound on the skin; a cheaper dot warp on Lambert = phones),
+    `BloodSheets` (PC only), `killerBlood` (stains on the killer's hands, PC only), decals use the baked atlases in `bloodimg.js` (tools/test/bakeblood-page.js).
+    `filmLight` (PC) is the execution key light, kept in the scene at 0 so the light count never changes.
+  - Bugs found on the way: unused smoke particles sat at the world origin as a black dome (Particles now start at -1000); the Profile replay had no
+    blood or sound since 1.7.0 (`fx.moriFx` was missing).
+  - Mistletoe Lane is split into 20 m chunks (`updateXmas` hides far ones). Phone triangles there: 2.18M -> 0.43M.
+  - Auto fullscreen: `settings.autoFs` (default on), first click/key in browsers, F11; the exe reads saves/settings.json. Test: `fs190.mjs`.
+  - Other tests: `shot190.mjs`, `ui190.mjs`, `cost190.mjs` (draw calls/triangles), `offline190.mjs` (the offline file from disk).
+  - APK signed with the 1.8 key (keys-1.8, not in the repo).
 - 1.7.0 second build (APK VC 34, exe unpackDirName GrannyxDBD-1.7.0-b; owner: "the game often stutters/freezes on shooting or downing
   survivors" + the Freddy model): tools/test/stutter.mjs <killer> <map> [secs] times every frame / sim / bot step in a bot match and logs any
   shader program compiled mid-match. Cause: Grandpa's shot tracer made and disposed a LineBasicMaterial per shot, so three.js released the
