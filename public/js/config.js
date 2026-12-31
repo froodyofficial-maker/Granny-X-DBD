@@ -516,7 +516,7 @@ export const NEWSLETTER = '';
 export const PLAY_K = ['granny', 'grandpa', 'slendrina', 'angeline', 'nosferatu', 'father'].filter(k => !KILLERS[k].from || nowMs() >= KILLERS[k].from), PLAY_S = ['mara', 'eli', 'june', 'tomas'];
 export const playable = c => PLAY_K.includes(c) || PLAY_S.includes(c);
 export const DISCORD = 'https://discord.gg/WXvAJ2sgVP';
-export const VERSION = '1.9.0';
+export const VERSION = '1.9.1';
 // 1.5.3: collectables. Each one may turn up somewhere on the map at the start of a match (its chance), lying in a random
 // spot; whoever walks over it first keeps it (it counts on their profile, can be shown in 3D, and goes on the leaderboard).
 // glb: a model in public/models; else made in code (collect.js)
@@ -533,6 +533,15 @@ export const RARITY = { common: '#b8b0a4', uncommon: '#6fcf6a', rare: '#5aa7ff',
 // automatically (tools/email-updates.mjs). Small tweaks leave it out and are never mailed.
 export const INBOX = [
   {
+    id: 'gdbd191', version: '1.9.1', date: '31 Dec 2026', title: 'New menus', tag: 'Update',
+    body: [
+      'A title screen, new menus and new transitions everywhere: the camera cuts and pushes in, panels slide, and the menu follows your mouse.',
+      'Setting up a match is all pictures now: flick through the maps and killers and press Start match.',
+      'Settings are in tabs: Game, Graphics, Controls, Camera and Audio.',
+      'You can use the menus with the arrow keys or a gamepad.',
+    ],
+  },
+{
     id: 'gdbd190', version: '1.9.0', date: '23 Dec 2026', title: 'The polish update', tag: 'Update',
     body: [
       'This one is all about how the game looks and sounds.',

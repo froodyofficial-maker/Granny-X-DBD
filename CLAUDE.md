@@ -232,6 +232,12 @@ Devlog banner "ANGELINE · SLENDRINA'S MOTHER IS HERE" rendered in-engine.
   invite list (`renderLobbyInvite`); chest lid underside; first-person sawed-off (`killerViewParts(.., sawed)` + rebuild); take over after escaping;
   bots skip far rescues once a gate is open; `#show-drag > span` (the scrambled text was its nested span positioned on top of itself).
 - Devlog banner: tools/test/devlog170-page.js (Grandpa's Last Round).
+- 1.9.1 "new menus" (APK VC 39, exe unpackDirName GrannyxDBD-1.9.1; next APK is VC 40): `menuui.js` + the "1.9.1 front end" block at the end of
+  style.css: title screen (`openTitle`, body.title-up; tests skip it with `window.__noTitle`), one gliding `#nav-cursor`, arrow keys + gamepad,
+  `picker()` = picture carousels over the hidden <select>s (the select still does the work), Settings tabs (`TABS`), `dip()` = black dip on camera cuts
+  (`menu.onCut`: a view farther than 7.5 m is a cut, it used to fly through the house), pause as a docked sheet. Map pictures: img/maps, from
+  `tools/test/maptour.mjs` (VIEWS=...). Tests: `ui191.mjs`, `match191.mjs`. OPEN: the owner wants every map overhauled too (buildings, walls,
+  props, layouts); not started, `maptour.mjs <map>` takes the before/after pictures.
 - 1.9.0 "polish update" (APK VC 38, exe unpackDirName GrannyxDBD-1.9.0; next APK is VC 39). The owner took the game down on Game Jolt after
   "AI slop" comments and asked for AAA looks, fixed sounds, phones kept light, auto fullscreen on PC, and all executions + gore reworked:
   - Humans (`human.js`, models/h_*.glb, human_anims.bin): Microsoft Rocketbox avatars (MIT) with mocap. A hidden procedural rig (`bareRig`) is

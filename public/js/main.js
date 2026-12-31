@@ -25,6 +25,7 @@ import { MAP_NAMES, BIG_MAPS, REGULAR_MAPS } from './themes.js';
 import { icon, POWER_ICON, levelEmblem } from './icons.js';
 import { sound, loadClip } from './audio.js';
 import { showTrailer, trailerPlaying } from './trailer.js';
+import { setupMenuUI, openTitle, titleUp, dip, enter } from './menuui.js';
 import { showLoading, loadingUp, sceneShownAt, holdLoading, setLoadingCast } from './loadscreen.js';
 import { initTouch, MOBILE, mobileText, openTouchEditor } from './touch.js';
 import { ACTIONS, bound, keyName, RESERVED } from './keybinds.js';
@@ -231,6 +232,7 @@ function startBG() {
   if (menu) return;
   setDetail(settings.quality);
   menu = new MenuScene(settings.quality, { winter: themeOf(settings, profile) === 'xmas' });
+  menu.onCut = () => dip(420, 70); if (titleUp()) { menu.setMode('title'); }
   if (realistic() && settings.quality !== 'potato' && settings.quality !== 'low') menu.scene.environment = nightEnv(renderer, 0x1c2438, 0x0a0b10);
   renderer.shadowMap.enabled = settings.quality === 'high';
   renderer.setPixelRatio(Math.min(1.5, QUALITY[settings.quality].pixel));
@@ -314,8 +316,9 @@ function renderShowcase() {
 
 // ---------- side panel ----------
 const SECTIONS = ['p-test', 'p-play', 'p-online', 'p-lobby', 'p-loadout', 'p-settings', 'p-help', 'p-inbox', 'p-pass', 'p-friends', 'p-profile', 'p-vi', 'p-lb', 'p-cup'];
-let openSection = null;
+let openSection = null, closeT = 0;
 function openPanel(id, title, wide = false) {
+  clearTimeout(closeT); $('panel').classList.remove('closing');
   for (const p of SECTIONS) $(p).classList.toggle('hidden', p !== id);
   $('panel').classList.remove('hidden');
   $('panel').classList.toggle('wide', wide && id !== 'p-loadout');
@@ -324,7 +327,7 @@ function openPanel(id, title, wide = false) {
   $('menu').classList.add('panel-open');
   $('menu').classList.remove('hidden');
   openSection = id;
-  if (menu) menu.setShift(!wide);
+  if (menu) menu.setShift(wide ? 0 : id === 'p-play' ? 3.3 : 1.3);
   if (id === 'p-loadout') renderLoadout($('lo-body'), loTab, false);
   if (id === 'p-play') renderBotsPanel();
   if (id === 'p-settings') renderSettings();
@@ -342,10 +345,11 @@ function closePanel(byPlayer) {
   // up (or anything else that tidies the panels away) used to throw people out of the lobby they had just
   // joined, e.g. through an invite link while the game was still starting
   if (openSection === 'p-lobby' && lobby) { if (byPlayer) leaveOnline(); return; }
-  $('panel').classList.add('hidden');
+  // (1.9.1: it slides away; anything that opens in the meantime cancels that)
+  if (byPlayer && openSection) { $('panel').classList.add('closing'); clearTimeout(closeT); closeT = setTimeout(() => { $('panel').classList.remove('closing', 'loadout'); $('panel').classList.add('hidden'); }, 190); }
+  else { clearTimeout(closeT); $('panel').classList.remove('closing', 'loadout'); $('panel').classList.add('hidden'); }
   $('menu').classList.remove('panel-open');
   if (openSection === 'p-loadout' && menu) { menu.setMode(menuMode); menu.showFor = null; }
-  $('panel').classList.remove('loadout');
   if (openSection === 'p-lb') closeBoard();
   openSection = null;
   if (menu) menu.setShift(false);
@@ -490,6 +494,7 @@ renderCupCard(); setInterval(renderCupCard, 30000);
 if (cupOpen()) setTimeout(() => { publishCupEntry(profile, settings.name, profile.accent); watchCupBoard(renderCupCard); setTimeout(() => { if ($('p-cup').classList.contains('hidden')) stopCupBoard(); }, 20000); }, 6000);
 $('season-card').addEventListener('click', () => { sound.init(); sound.play('click'); openPanel('p-pass', 'Progress', true); });
 for (const b of $('mainnav').children) {
+  if (b.tagName !== 'BUTTON') continue;
   b.addEventListener('mouseenter', () => { sound.init(); sound.play('hover'); if (b.dataset.scene) setScene(b.dataset.scene); });
   b.addEventListener('click', () => {
     sound.init(); sound.play('click');
@@ -1156,12 +1161,12 @@ if (!builtAt && location.protocol !== 'file:') fetch('__built').then(r => r.ok ?
 renderUpdated(); setInterval(renderUpdated, 30000);
 if (profile.lastVersion !== VERSION) {
   profile.lastVersion = VERSION; saveProfile();
-  setTimeout(() => toast('New in v' + VERSION + ': ' + INBOX[0].title + '. Check your Inbox!', 6000), 1500);
+  const news = () => titleUp() ? setTimeout(news, 1200) : toast('New in v' + VERSION + ': ' + INBOX[0].title + '. Check your Inbox!', 6000); setTimeout(news, 2500);
 }
 // 1.8.0: the Christmas Cup is announced every time the game starts while it runs (the results once, after it ends);
 // not over a lobby someone is joining from an invite link, or the weekly awards
 function announceCup(n = 0) {
-  if (session || lobby || !$('announce').classList.contains('hidden') || loadingUp() || document.getElementById('boot-loading')?.offsetParent) { if (n < 20) setTimeout(() => announceCup(n + 1), 1500); return; }
+  if (titleUp() || session || lobby || !$('announce').classList.contains('hidden') || loadingUp() || document.getElementById('boot-loading')?.offsetParent) { if (n < 20) setTimeout(() => announceCup(n + 1), 1500); return; }
   cupAnnounce(profile, saveProfile, cupCtx);
 }
 setTimeout(announceCup, 1200);
@@ -1328,6 +1333,7 @@ $('btn-test-start').addEventListener('click', () => {
   startHostMatch(roster, { myId: 'me', difficulty: T.diff, net: null, kind: 'bots', map: T.map, mode: gm, sandbox: true, passive: T.bots === 'passive', taser: role === 'survivor' && T.item === 'taser' });
 });
 
+$('btn-bots-start').addEventListener('click', () => dip(700, 160));
 $('btn-bots-start').addEventListener('click', () => {
   sound.init(); sound.play('click');
   const roster = [];
@@ -2130,7 +2136,8 @@ function titlesList() {
 const titleOf = () => { const t = titlesList().find(x => x.id === (profile.title || '') && x.ok); return t && t.id ? t.label : ''; };
 function avatarHTML(size) {
   const c = KILLERS[profile.avatar] || SURVIVORS[profile.avatar] ? profile.avatar : profile.survivor.char;
-  return `<img class="pav" alt="" width="${size}" height="${size}" src="${art('portrait', c, skinId(c), 96, 96)}">`;
+  const src = art('portrait', c, skinId(c), 96, 96); if (!src) { clearTimeout(avatarHTML.t); avatarHTML.t = setTimeout(() => { if (!session) renderShowcase(); }, 900); } // (the model is still loading: an empty ring, then the face)
+  return `<img class="pav" alt="" width="${size}" height="${size}" src="${src || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}">`;
 }
 // ---------- 1.7.0: executions collection, stats, player cards ----------
 const MORI_K = () => Object.keys(MORI).filter(k => KILLERS[k]);
@@ -2503,3 +2510,8 @@ if (NEWSLETTER && $('news-opt')) {
 }
 window.__THREE = THREE; // trailer capture tools
 window.__nb = { get session() { return session; }, get lobby() { return lobby; }, settings, profile, friends, get awards() { return awards; } };
+
+// ---------- 1.9.1: the front end (menuui.js) ----------
+setupMenuUI({ mapImg: MAP_IMG, killers: KILLERS, modes: MODES });
+// the title screen, unless you came through an invite link or a test asks for the menu straight away
+if (!window.__noTitle && !/[?#&](join|code|room|j|l)=/i.test(location.href) && !session && !lobby) { if (menu) menu.setMode('title'); openTitle({ version: VERSION, onGo: () => { if (menu) menu.setMode(menuMode); } }); } else enter();

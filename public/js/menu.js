@@ -14,6 +14,7 @@ import { snowify } from './themeworld.js';
 const SHOW = new THREE.Vector3(14, 0, 9);
 const VIEWS = {
   survivor: { pos: new THREE.Vector3(3.6, 1.45, 4.6), look: new THREE.Vector3(-1.1, 0.75, -0.2) },
+  title: { pos: new THREE.Vector3(0.6, 2.5, 9.2), look: new THREE.Vector3(-0.4, 1.7, -1.5) }, // (1.9.1: the title screen: wide, slowly drifting)
   killer: { pos: new THREE.Vector3(-4.7, 1.5, -6.2), look: new THREE.Vector3(-7.5, 1.45, -9.9) },
 };
 
@@ -210,7 +211,7 @@ export class MenuScene {
     const ly = B.ly + (1 - z) * B.h * 0.45;
     VIEWS.show = { pos: new THREE.Vector3(SHOW.x - B.place * d, ly + 0.35 * z, SHOW.z + d), look: new THREE.Vector3(SHOW.x - B.place * d, ly, SHOW.z) };
   }
-  setShift(on) { this.shiftT = on ? 1 : 0; }
+  setShift(on) { this.shiftT = +on || 0; } // (1.9.1: how far: the match screen is wider)
 
   // 1.8.0: the Christmas look: falling snow round the camera, snow drifts, a decorated pine with blinking lights and a star
   // by the campfire, a few presents under it
@@ -285,7 +286,11 @@ export class MenuScene {
     this.t += dt;
     const t = this.t;
     // camera glide
-    const v = VIEWS[this.mode];
+    const v = VIEWS[this.mode] || VIEWS.survivor;
+    // 1.9.1: a far view is a cut under a dip to black (it used to fly through the house's walls), ending in a short push-in
+    if (this.camPos.distanceTo(v.pos) > 7.5) { const d = v.pos.clone().sub(v.look).setLength(0.9); this.camPos.copy(v.pos).add(d); this.camLook.copy(v.look); if (this.onCut && t > 1) this.onCut(); }
+    if (!this.ptr) { this.ptr = { x: 0, y: 0, sx: 0, sy: 0 }; addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { this.ptr.x = e.clientX / innerWidth - 0.5; this.ptr.y = e.clientY / innerHeight - 0.5; } }); }
+    this.ptr.sx += (this.ptr.x - this.ptr.sx) * Math.min(1, dt * 2.5); this.ptr.sy += (this.ptr.y - this.ptr.sy) * Math.min(1, dt * 2.5);
     const k = 1 - Math.exp(-dt * (this.mode === 'show' ? 4.5 : 2.2));
     // when a side panel is open, pan so the character sits between the menu and the panel
     this.shift = (this.shift || 0) + ((this.shiftT || 0) - (this.shift || 0)) * Math.min(1, dt * 3);
@@ -294,6 +299,7 @@ export class MenuScene {
     this.camPos.lerp(v.pos, k); this.camLook.lerp(look, k);
     const cam = this.camera;
     cam.position.set(this.camPos.x + Math.sin(t * 0.3) * 0.08, this.camPos.y + Math.sin(t * 0.45) * 0.04, this.camPos.z);
+    if (this.mode !== 'show') { cam.position.addScaledVector(new THREE.Vector3(dz / dl, 0, -dx / dl), -this.ptr.sx * 0.35); cam.position.y -= this.ptr.sy * 0.18; if (this.mode === 'title') cam.position.x += Math.sin(t * 0.11) * 0.7; }
     cam.lookAt(this.camLook);
     cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
     // fire

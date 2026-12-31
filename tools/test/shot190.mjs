@@ -8,7 +8,7 @@ const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsh
 const ctx = await br.newContext({ viewport: { width: +(E.VW || 1120), height: +(E.VH || 630) } });
 await ctx.addInitScript(([Q, MOB, K, THEME]) => { window.__now = Date.UTC(2027, 0, 20); if (MOB) window.__forceTouch = true;
   localStorage.setItem('gdbd_profile', JSON.stringify({ seen: { intro: true, help: true, tut: true }, killer: { char: K, perks: [] }, survivor: { char: 'mara', perks: [] }, lastVersion: '1.9.0', cupSeenFinal: 1 }));
-  localStorage.setItem('gdbd_settings', JSON.stringify({ quality: Q, name: 'Tester', matchTimer: false, theme: THEME || 'none', autoFs: false })); window.__nbNoRTC = true; window.__nbMqtt = ['ws://127.0.0.1:1']; }, [E.Q || 'high', E.MOB, killer, E.THEME]);
+  localStorage.setItem('gdbd_settings', JSON.stringify({ quality: Q, name: 'Tester', matchTimer: false, theme: THEME || 'none', autoFs: false })); window.__nbNoRTC = true; window.__noTitle = true; window.__nbMqtt = ['ws://127.0.0.1:1']; }, [E.Q || 'high', E.MOB, killer, E.THEME]);
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (/error|warn/.test(m.type()) && !/WebSocket|GPU stall|404|ERR_/.test(m.text())) errs.push(m.text().slice(0, 200)); });
 await pg.goto(`http://localhost:${srv.address().port}/public/index.html`);
 await pg.waitForFunction(() => window.__nb && document.querySelector('#mainnav button'), null, { timeout: 60000 });

@@ -14,7 +14,7 @@ await ctx.addInitScript(([k, Q]) => {
   if (k === 'father') window.__now = Date.UTC(2026, 11, 3);
   localStorage.setItem('gdbd_profile', JSON.stringify({ seen: { intro: true, help: true, tut: true }, killer: { char: k, perks: [] }, survivor: { char: 'mara', perks: [] }, stats: { embers: 1000, matches: 3, escapes: 1, kills: 2 }, owned: { ['k:' + k]: true }, readInbox: {} }));
   localStorage.setItem('gdbd_settings', JSON.stringify({ quality: Q, name: 'Tester', lb: false }));
-  window.__nbMqtt = ['ws://127.0.0.1:1'];
+  window.__noTitle = true; window.__nbMqtt = ['ws://127.0.0.1:1'];
 }, [killer, process.env.Q || 'medium']);
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (/error/i.test(m.type()) && !/WebSocket|404/.test(m.text())) errs.push(m.text().slice(0, 200)); });
 await pg.goto(`http://localhost:${srv.address().port}/public/index.html`);
