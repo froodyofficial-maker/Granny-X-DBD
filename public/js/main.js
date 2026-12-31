@@ -10,7 +10,7 @@ import { THEMES, ownsTheme, themesOwned, themeOf, setTheme, xmasMigrate, applyXm
 import { setDetail } from './models.js';
 import { setStyle, realistic, nightEnv, refreshEnvs } from './gfx.js';
 import { initPhoto } from './pbr.js';
-import { MenuScene } from './menu.js';
+import { RoomScene } from './rooms.js';
 import { loadForeman, onForemanReady, loadBatman } from './foremanGlb.js';
 import { loadChucky, onChuckyReady, chuckyReady } from './chuckyGlb.js';
 import { loadTed } from './sidekicks.js';
@@ -231,7 +231,7 @@ let menuMode = 'survivor';
 function startBG() {
   if (menu) return;
   setDetail(settings.quality);
-  menu = new MenuScene(settings.quality, { winter: themeOf(settings, profile) === 'xmas' });
+  menu = new RoomScene(settings.quality); // (2.0: the house itself, rooms.js; the campfire is in menu.js)
   menu.onCut = () => dip(420, 70); if (titleUp()) { menu.setMode('title'); }
   if (realistic() && settings.quality !== 'potato' && settings.quality !== 'low') menu.scene.environment = nightEnv(renderer, 0x1c2438, 0x0a0b10);
   renderer.shadowMap.enabled = settings.quality === 'high';
@@ -327,7 +327,7 @@ function openPanel(id, title, wide = false) {
   $('menu').classList.add('panel-open');
   $('menu').classList.remove('hidden');
   openSection = id;
-  if (menu) menu.setShift(wide ? 0 : id === 'p-play' ? 3.3 : 1.3);
+  if (menu) { menu.setShift(id === 'p-loadout' ? -.12 : wide ? .3 : id === 'p-play' ? .42 : .34); menu.soft = wide && id !== 'p-loadout' ? 1 : 0; }
   if (id === 'p-loadout') renderLoadout($('lo-body'), loTab, false);
   if (id === 'p-play') renderBotsPanel();
   if (id === 'p-settings') renderSettings();
@@ -352,7 +352,7 @@ function closePanel(byPlayer) {
   if (openSection === 'p-loadout' && menu) { menu.setMode(menuMode); menu.showFor = null; }
   if (openSection === 'p-lb') closeBoard();
   openSection = null;
-  if (menu) menu.setShift(false);
+  if (menu) { menu.setShift(0); menu.soft = 0; }
   for (const b of $('mainnav').children) b.classList.remove('on');
   renderShowcase();
 }
@@ -875,7 +875,7 @@ function openStore(tab, char) {
   if (char) { storeChar = char; storeRole = KILLERS[char] ? 'killer' : 'survivor'; storePreview = null; }
   closePanel();
   $('store').classList.remove('hidden'); $('menu').classList.add('store-open');
-  if (menu) menu.setShift(false);
+  if (menu) { menu.setShift(0); menu.soft = 0; }
   renderStore();
 }
 function closeStore() {
@@ -2514,4 +2514,4 @@ window.__nb = { get session() { return session; }, get lobby() { return lobby; }
 // ---------- 1.9.1: the front end (menuui.js) ----------
 setupMenuUI({ mapImg: MAP_IMG, killers: KILLERS, modes: MODES });
 // the title screen, unless you came through an invite link or a test asks for the menu straight away
-if (!window.__noTitle && !/[?#&](join|code|room|j|l)=/i.test(location.href) && !session && !lobby) { if (menu) menu.setMode('title'); openTitle({ version: VERSION, onGo: () => { if (menu) menu.setMode(menuMode); } }); } else enter();
+if (!window.__noTitle && !/[?#&](join|code|room|j|l)=/i.test(location.href) && !session && !lobby) { if (menu) menu.setMode('title'); openTitle({ version: VERSION, onGo: () => { setScene('killer'); if (menu) { menu.flick(); menu.push = .5; } } }); } else enter();

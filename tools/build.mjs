@@ -51,7 +51,8 @@ const musicTag2 = ['granny3', 'vitheme', 'xmas'].filter(n => existsSync(join(pub
 const binTag = [['sfx', 'audio/sfx.bin'], ['human_anims', 'models/human_anims.bin']].map(([id, f]) => `<script id="nb-${id}-bin" type="application/octet-stream">${readFileSync(join(pub, f)).toString('base64')}</script>\n`).join('');
 // the map vote cards' pictures (the exe / apk have no img/ folder next to the page)
 const mapImgs = Object.fromEntries(['granny', 'granny1', 'forest', 'xmas'].filter(n => existsSync(join(pub, 'img/maps/' + n + '.jpg'))).map(n => [n, 'data:image/jpeg;base64,' + readFileSync(join(pub, 'img/maps/' + n + '.jpg')).toString('base64')]));
-const mapImgTag = `<script>window.__MAPIMG=${JSON.stringify(mapImgs)}</script>\n`;
+const roomImgs = Object.fromEntries(['hall', 'hall_d', 'cellar', 'cellar_d'].map(n => [n, 'data:image/webp;base64,' + readFileSync(join(pub, 'img/rooms/' + n + '.webp')).toString('base64')])); // (2.0: the menu's rooms)
+const mapImgTag = `<script>window.__MAPIMG=${JSON.stringify(mapImgs)};window.__ROOMIMG=${JSON.stringify(roomImgs)}</script>\n`;
 // 1.6.0: the photo-scanned surfaces (public/tex/*/*.ktx2) and the KTX2 decoder go into the offline file too (pbr.js maps their
 // URLs to these): before, the exe and the APK never had them and showed only the painted textures
 import { readdirSync } from 'node:fs';

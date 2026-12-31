@@ -232,6 +232,17 @@ Devlog banner "ANGELINE · SLENDRINA'S MOTHER IS HERE" rendered in-engine.
   invite list (`renderLobbyInvite`); chest lid underside; first-person sawed-off (`killerViewParts(.., sawed)` + rebuild); take over after escaping;
   bots skip far rescues once a gate is open; `#show-drag > span` (the scrambled text was its nested span positioned on top of itself).
 - Devlog banner: tools/test/devlog170-page.js (Grandpa's Last Round).
+- **2.0 (in progress, 31 Dec 2026): "should look like Granny Overhauled".** The owner said 1.9.1 did not look different, wants menus that are "extremely
+  unique, not the normal basic palette", and will only test a complete good version: **don't send builds until the maps are redone too.** Pictures are fine.
+  - Style (from the owner's private repo granny-overhauled: read it for the look, never copy its files here, this repo is public): cold blue moonlight, real dirty
+    rooms from scanned CC0 materials, worn white serif lettering (IM Fell English SC) straight on the picture, `--moon` #b8d4ff for what is chosen, a scratched line
+    under it (`--scratch`). No red UI, no glows, no boxes, no explaining text on buttons, no drawn icons, nothing that reads as AI-made.
+  - `rooms.js` = the menu scene (replaces the campfire in menu.js): a path-traced picture + its depth (img/rooms/*.webp, `_d` = 1/distance) seen through the same
+    camera as the live characters, so it can drift/push/pan (`setShift` = lens shift), a marched moon beam, dust, candle flicker. hall = killers + title, cellar = survivors.
+  - `tools/rooms/`: `fetch.py` (Poly Haven, CC0) -> `PH=<dir> python3 hall.py out.png 1152 110` (Blender's bpy from pip; writes out_d.png too), then
+    `convert out.png -quality 86 public/img/rooms/hall.webp` and the depth at 360 px. common.py has the materials (box-mapped, AO grime, damp), mouldings, webs.
+  - NEXT: the maps the same way (scanned materials, Cycles-baked moonlight as lightmaps, real buildings instead of box walls), Granny's House first, then the HUD
+    in the same lettering, then in-match characters/animation.
 - 1.9.1 "new menus" (APK VC 39, exe unpackDirName GrannyxDBD-1.9.1; next APK is VC 40): `menuui.js` + the "1.9.1 front end" block at the end of
   style.css: title screen (`openTitle`, body.title-up; tests skip it with `window.__noTitle`), one gliding `#nav-cursor`, arrow keys + gamepad,
   `picker()` = picture carousels over the hidden <select>s (the select still does the work), Settings tabs (`TABS`), `dip()` = black dip on camera cuts

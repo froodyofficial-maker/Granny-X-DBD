@@ -91,3 +91,6 @@ Mixed for this game (tools/sfx/build.py) from recordings released under CC0 on O
 - Stone Door, by bonebrah: https://opengameart.org/content/stone-door
 - UI Sound Effects (Button Clicks, User Feedback, Notifications), by Robin Lamb: https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications
 - Voices of Madness, by eugeneloza: https://opengameart.org/content/voices-of-madness
+
+## The rooms in the menu (img/rooms)
+Rendered by us from models and materials by Poly Haven (polyhaven.com), CC0.

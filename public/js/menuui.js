@@ -17,7 +17,7 @@ export const titleUp = () => document.body.classList.contains('title-up');
 export function openTitle({ version, onGo, ready }) {
   const t = document.createElement('div'); t.id = 'title-screen';
   t.innerHTML = `<div class="ts-bars"></div><div class="ts-in"><div class="ts-logo logo-imgs"><span class="lg-granny"></span><i class="x-mark">×</i><span class="lg-dbd"></span></div>
-    <div class="ts-go"><span>${TOUCH() ? 'Tap to start' : 'Press any key'}</span></div></div><div class="ts-foot"><span>Fan-made game, not official</span><span>v${version}</span></div>`;
+    <div class="ts-go"><span>${TOUCH() ? 'Tap to enter' : 'Press any key'}</span></div></div><div class="ts-foot"><span>Fan-made game, not official</span><span>v${version}</span></div>`;
   document.body.appendChild(t); document.body.classList.add('title-up');
   let gone = false;
   const go = e => {
@@ -33,7 +33,7 @@ export function enter() { const m = $('menu'); m.classList.remove('menu-enter');
 function setupNav() {
   const nav = $('mainnav'), cur = document.createElement('i'); cur.id = 'nav-cursor'; nav.prepend(cur);
   const items = () => [...nav.querySelectorAll('button:not(.hidden)')]; let at = null;
-  const move = b => { if (!b || at === b && cur.style.height) return; at = b; cur.style.transform = `translateY(${b.offsetTop}px)`; cur.style.height = b.offsetHeight + 'px'; cur.style.width = Math.max(260, b.querySelector('span').offsetWidth + 90) + 'px'; for (const x of items()) x.classList.toggle('at', x === b); };
+  const move = b => { if (!b || at === b && cur.style.height) return; at = b; cur.classList.toggle('b'); cur.style.transform = `translateY(${b.offsetTop}px)`; cur.style.height = b.offsetHeight + 'px'; { const sp = b.querySelector('span'), rg = document.createRange(); rg.selectNodeContents(sp); cur.style.width = Math.round(rg.getBoundingClientRect().width + 26) + 'px'; } for (const x of items()) x.classList.toggle('at', x === b); };
   nav.addEventListener('mouseover', e => { const b = e.target.closest('button'); if (b) move(b); });
   nav.addEventListener('focusin', e => { const b = e.target.closest('button'); if (b) { move(b); } });
   const first = () => { at = null; move(items().find(b => b.dataset.act === 'play-survivor') || items()[0]); };
