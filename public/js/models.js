@@ -1272,7 +1272,7 @@ export const HOOK_Y = 2.02; // height of the hook's point
 export function makeHook() {
   const g = new THREE.Group();
   const iron = mat(0x2e2a27, { metal: 0.75, rough: 0.5, map: 'metal' }), rust = mat(0x5a3020, { metal: 0.4, rough: 0.75, map: 'metal' });
-  const wood = mat(0x3a2a1e, { map: 'wood', rough: 0.85 });
+  const wood = boards(DETAIL.lite, true, 0x8e8070);
   const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.scale.set(sx, sy, sz); me.castShadow = true; g.add(me); return me; };
   // base: broken stones and a dark stain
   add(G.cyl(0.85, 0.95, 0.12, 12), mat(0x3a3632, { map: 'stone' }), -0.25, 0.06, 0);

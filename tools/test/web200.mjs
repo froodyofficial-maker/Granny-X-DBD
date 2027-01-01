@@ -1,0 +1,10 @@
+// the Game Jolt web build as uploaded (unzipped and served): which files are missing, does a match start? node web200.mjs <url> <out.png>
+import { chromium } from 'playwright';
+const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'] }), pg = await (await br.newContext({ viewport: { width: 960, height: 540 } })).newPage(), errs = [], miss = new Set();
+pg.on('pageerror', e => errs.push(e.message)); pg.on('response', r => { if (r.status() >= 400 && r.url().startsWith(process.argv[2])) miss.add(r.url().slice(process.argv[2].length)); });
+await pg.addInitScript(() => { window.__noTitle = true; window.__nbMqtt = ['ws://127.0.0.1:1']; localStorage.setItem('gdbd_profile', JSON.stringify({ seen: { intro: true, help: true, tut: true } })); localStorage.setItem('gdbd_settings', JSON.stringify({ quality: 'low', theme: 'none' })); });
+await pg.goto(process.argv[2]); await pg.waitForFunction(() => window.__nb && document.querySelector('#mainnav button'), null, { timeout: 60000 }); await pg.waitForTimeout(6000);
+await pg.evaluate(() => { document.getElementById('cup-ann')?.remove(); document.querySelector('#mainnav button[data-act="play-survivor"]').click(); }); await pg.waitForTimeout(1500); await pg.screenshot({ path: process.argv[3].replace('.png', '_setup.png') });
+console.log('map field hidden:', await pg.evaluate(() => document.getElementById('bots-map-row').offsetParent === null)); await pg.evaluate(() => document.getElementById('btn-bots-start').click());
+await pg.waitForFunction(() => window.__nb.session && window.__nb.session.sim && window.__nb.session.sim.S.t > 3, null, { timeout: 60000 }).catch(() => console.log('no match'));
+console.log(await pg.evaluate(async () => { const a = await import('data:text/javascript,export default 1').catch(() => 0); return { map: window.__nb.session && window.__nb.session.game.M.map, house: !!window.__nb.session.game.scene.getObjectByName('siding') }; })); await pg.screenshot({ path: process.argv[3] }); console.log('missing', [...miss], 'errors', errs); await br.close();
