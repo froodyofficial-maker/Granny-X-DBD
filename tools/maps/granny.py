@@ -154,6 +154,19 @@ def surface(key, size=1024):
     return Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8'))
 if MODE == 'pack':
     D = np.load(W + '/geo.npz'); head, blob = {'parts': [], 'img': {}}, bytearray()
+    # furniture.js stands scanned pieces where the old ones were; the stone fireplaces and the shelf irons get a proper surface
+    import furnish; D = {k: D[k] for k in D.files}
+    for g in furnish.GONE:
+        k = g[0]; m = ~furnish.hit(D['p_' + k].mean(1), 0, g)
+        for q in 'pnul': D[q + '_' + k] = D[q + '_' + k][m]
+    for k, x, z, hx, hz, to in furnish.RESURF:
+        c = D['p_' + k].mean(1); nn = np.cross(D['p_' + k][:, 1] - D['p_' + k][:, 0], D['p_' + k][:, 2] - D['p_' + k][:, 0]); ln = np.linalg.norm(D['p_' + k][:, [1, 2, 0]] - D['p_' + k], axis=2).max(1); m = (abs(c[:, 0] - x) < hx) & (abs(c[:, 2] - z) < hz) & ((to != 'rust') | (c[:, 1] > 1.2))
+        if not m.any(): continue
+        P, N = D['p_' + k][m], nn[m]; ax = abs(N).argmax(1); sc = SURF[to][1]; U = np.stack([np.where((ax == 0)[:, None], P[..., 2], P[..., 0]), np.where((ax == 1)[:, None], P[..., 2], P[..., 1])], 2) / sc
+        D['p_' + to], D['n_' + to], D['u_' + to], D['l_' + to] = [np.concatenate([D[q + '_' + to], v.astype(np.float32)]) for q, v in (('p', P), ('n', D['n_' + k][m]), ('u', U), ('l', D['l_' + k][m]))]
+        for q in 'pnul': D[q + '_' + k] = D[q + '_' + k][~m]
+    class _D(dict): files = property(lambda s: list(s))
+    D = _D((k, v) for k, v in D.items() if not (k[:2] in ('p_', 'n_', 'u_', 'l_') and len(D['p_' + k[2:]]) == 0))
     def put(b): o = len(blob); blob.extend(b); blob.extend(b'\0' * (-len(blob) % 4)); return [o, len(b)]
     LM = 1.15
     def enc(a): m = a.max(2, keepdims=True) * LM + 1e-9; k = np.where(m > .55, .55 + .45 * (1 - np.exp(-(m - .55) / .45)), m) / m; return np.clip(a * LM * k, 0, 1) ** (1 / 2.2) * 255 # (bright spots roll off as a whole: channel by channel they turned green)
@@ -177,7 +190,7 @@ if MODE == 'pack':
         al = np.ones(len(D['p_' + k]), bool)
         if k[0] != '*':
             head['img'][k] = put(webp(surface(k), 80)); im = Image.open(f'{PH}/t/{SURF[k][0]}/nor.jpg').convert('RGB').resize((1024, 1024), Image.LANCZOS); head['img'][k + '_n'] = put(webp(im, 82)); part(k, al, k, r=SURF[k][5]); continue
-        n = k[1:]; im = Image.open(io.BytesIO(D['i_' + k].tobytes())); al4 = im.mode in ('RGBA', 'LA', 'P') and n in ('Trees', 'TornWindows', 'Mattor'); im = im.convert('RGBA' if al4 else 'RGB'); m = max(im.size); f = min(1, 768 / m); im = im.resize((max(4, int(im.size[0] * f)), max(4, int(im.size[1] * f))), Image.LANCZOS); sat, val = DULL.get(n, (.7, .72)); a = np.asarray(im, float); g = a[..., :3].mean(2, keepdims=True); a = a.copy(); a[..., :3] = (g + (a[..., :3] - g) * sat) * val; im = Image.fromarray(np.clip(a, 0, 255).astype('uint8')); head['img'][k] = put(webp(im, 82))
+        n = k[1:]; im = Image.open(io.BytesIO(D['i_' + k].tobytes())); al4 = im.mode in ('RGBA', 'LA', 'P') and n in ('Trees', 'TornWindows', 'Mattor'); im = im.convert('RGBA' if al4 else 'RGB'); m = max(im.size); f = min(1, 768 / m); im = im.resize((max(4, int(im.size[0] * f)), max(4, int(im.size[1] * f))), Image.LANCZOS); sat, val = DULL.get(n, (.6, .55)); a = np.asarray(im, float); g = a[..., :3].mean(2, keepdims=True); a = a.copy(); a[..., :3] = (g + (a[..., :3] - g) * sat) * val; im = Image.fromarray(np.clip(a, 0, 255).astype('uint8')); head['img'][k] = put(webp(im, 82))
         if n == 'glass': c = D['p_' + k].mean(1); d = np.sqrt((((c[:, None] - lamps[None]) * [1, 1.6, 1]) ** 2).sum(2)).min(1); part('glassW', d < 5.2, k, im=k); part('glass', d >= 5.2, k, im=k)
         else: part(n, al, k, im=k, a=int(al4))
     h = json.dumps(head, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4); open(ROOT + '/public/models/granny_house.bin', 'wb').write(struct.pack('<I', len(h)) + h + bytes(blob)); print(tris, 'tris', len(head['parts']), 'parts', round((len(blob)) / 1e6, 2), 'MB')

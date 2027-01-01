@@ -193,7 +193,7 @@ export class Gibs {
   constructor(scene, max = 140, onLand = null) {
     // 1.9.0: torn pieces: a smooth ball pulled flat and ragged, wet, with fibre and fat in the material
     const geo = new THREE.SphereGeometry(1, 14, 10), P = geo.attributes.position, sn = (x, y, z) => Math.sin(x * 3.1 + 1) * Math.sin(y * 3.7 + 2) * Math.sin(z * 2.9 + 3) * 0.34 + Math.sin(x * 7.3 + y * 5) * Math.sin(z * 8.1 - y * 6) * 0.17 + Math.sin(x * 15 + z * 11) * Math.sin(y * 17) * 0.07;
-    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 1 + sn(x, y, z); P.setXYZ(i, x * k * 1.25, y * k * 0.55, z * k * 0.95); }
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 1 + sn(x, y, z); P.setXYZ(i, x * k * 0.55, y * k * 0.2, z * k * 0.4); }
     geo.computeVertexNormals();
     const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0 });
     gm.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vGb;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGb = position + vec3(float(gl_InstanceID) * 1.37);');
@@ -258,7 +258,7 @@ export class BloodDecals {
     geo.setAttribute('aCell', this.aCell); geo.setAttribute('aDry', this.aDry);
     const m = lite
       ? new THREE.MeshLambertMaterial({ map: atlas, color: 0xe0d8d8, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
-      : new THREE.MeshStandardMaterial({ map: atlas, normalMap: atlas.userData.normal || null, color: 0xffffff, transparent: true, depthWrite: false, roughness: 0.09, metalness: 0, envMapIntensity: 1.1, polygonOffset: true, polygonOffsetFactor: -2 });
+      : new THREE.MeshStandardMaterial({ map: atlas, normalMap: atlas.userData.normal || null, color: 0xffffff, transparent: true, depthWrite: false, roughness: 0.16, metalness: 0, envMapIntensity: 0.28, normalScale: new THREE.Vector2(0.8, 0.8), polygonOffset: true, polygonOffsetFactor: -2 });
     m.onBeforeCompile = sh => {
       sh.vertexShader = 'attribute vec2 aCell; attribute vec2 aDry; varying vec2 vDry;\n' + sh.vertexShader
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n  vMapUv = vMapUv * 0.5 + aCell;\n#endif\n#ifdef USE_EMISSIVEMAP\n  vEmissiveMapUv = vEmissiveMapUv * 0.5 + aCell;\n#endif\n#ifdef USE_NORMALMAP\n  vNormalMapUv = vNormalMapUv * 0.5 + aCell;\n#endif\n  vDry = aDry;');
@@ -314,7 +314,7 @@ export class BloodSheets {
       fragmentShader: `float sH(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float sN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sH(i), sH(i + vec2(1.0, 0.0)), f.x), mix(sH(i + vec2(0.0, 1.0)), sH(i + vec2(1.0, 1.0)), f.x), f.y); }
         uniform sampler2D map; uniform float light; varying vec2 vUv; varying vec4 vS;
         void main(){ vec2 c = vec2(mod(vS.y, 2.0), vS.y < 2.0 ? 1.0 : 0.0) * 0.5; vec4 t = texture2D(map, vUv * 0.5 + c); vec4 t2 = texture2D(map, vUv * 0.5 + c + vec2(0.004, 0.004));
-          float e = vS.x * 0.95, a = smoothstep(e, e + 0.22, t.a * (0.35 + 0.95 * (sN(vUv * vec2(9.0, 26.0) + vS.z) * 0.6 + sN(vUv * vec2(31.0, 70.0) - vS.z) * 0.4)) + 0.12 * (1.0 - vS.x)); if (a < 0.02) discard;
+          float e = vS.x * 0.95, a = smoothstep(e, e + 0.22, t.a * (0.35 + 0.95 * (sN(vUv * vec2(5.0, 9.0) + vS.z) * 0.6 + sN(vUv * vec2(13.0, 22.0) - vS.z) * 0.4)) + 0.12 * (1.0 - vS.x)); if (a < 0.02) discard;
           float thick = clamp((t.a - e) * 1.4, 0.0, 1.0), rim = clamp((t2.a - t.a) * 5.0 + 0.15, 0.0, 1.0); vec3 col = mix(vec3(0.42, 0.012, 0.01), vec3(0.09, 0.001, 0.001), thick) + vec3(0.5, 0.3, 0.28) * rim * rim * 0.16; gl_FragColor = vec4(col * light, a * 0.94); }` }), max);
     this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 3; scene.add(this.mesh); this.max = max; this.list = []; this.m4 = new THREE.Matrix4(); this.x = new THREE.Vector3(); this.y = new THREE.Vector3(); this.z = new THREE.Vector3(); this.p = new THREE.Vector3();
   }

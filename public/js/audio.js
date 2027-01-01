@@ -150,10 +150,10 @@ export class Sound {
     let vol = opt.vol ?? 1, rate = opt.rate || 1, n = name;
     const P = opt.pitch, voice = (kind, delay = 0) => { const f = (P || 1) > 1; this.one(kind + (f ? '_f' : '_m'), x, z, { vol: opt.vol ?? 1, delay, rate: f ? 0.96 + ((P - 1.15) * 0.5) : 0.94 + ((P || 1) - 0.75) }); };
     switch (name) {
+      case 'roar': case 'laugh': case 'grunt': case 'screech': return; // (the same rule)
       case 'hit': this.one(opt.down ? 'hitdown' : 'hit', x, z, { vol }); if (P) voice(opt.down ? 'scream' : 'hurt', 0.07); return;
       case 'scream':
-        if (P > 1.9) { this.one('screech', x, z, { vol: vol * 0.8, rate: Math.min(1.5, P / 2) }); return; } // (the Child, the crow's scares)
-        if (P < 0.72) { this.one('screech', x, z, { vol, rate: 0.75 }); return; } // (something that isn't human)
+        if (P > 1.9 || P < 0.72) return; // (2.0.1, the owner's rule: only survivors scream. Killers and their helpers make no voice sounds)
         voice((opt.len || 1.4) < 1 ? 'hurt' : 'scream'); return;
       case 'pickup': this.one('pickup', x, z, { vol }); if (P) voice('hurt', 0.15); return;
       case 'fade': n = opt.on ? 'fadeon' : 'fadeoff'; break;
@@ -161,7 +161,7 @@ export class Sound {
       case 'step': n = 'step_' + (opt.surf || 'grass'); vol = (opt.vol || 0.25) * 4 * (opt.run ? 1.25 : 0.8); if (opt.surf === 'wood' && Math.random() < 0.13) this.one('board', x, z, { vol: vol * 0.8, rate: rate * (0.9 + Math.random() * 0.2), delay: 0.03 }); break;
       case 'shotgun': this.one('shotgun', x, z, { vol }); this.one('rack', x, z, { vol, delay: 0.75 }); return;
       case 'whisper': rate = P ? Math.max(0.75, Math.min(1.25, P)) : 1; break;
-      case 'roar': case 'grunt': case 'throw': case 'snuff': rate = P ? Math.max(0.8, Math.min(1.3, P)) : 1; break;
+      case 'throw': case 'snuff': rate = P ? Math.max(0.8, Math.min(1.3, P)) : 1; break;
       case 'bearset': n = 'trapset'; break;
     }
     this.one(n, x, z, { ...opt, vol, rate });

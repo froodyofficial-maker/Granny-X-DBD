@@ -10,6 +10,7 @@ import { rng, barBox } from './map.js';
 import { tex } from './textures.js';
 import { makeHouse } from './house.js';
 import * as yard from './yard.js';
+import { furnish } from './furniture.js';
 import { bothLit, scan, scanGround, boards } from './scans.js';
 import { prop, propGeo, propMat, propsReady } from './props.js';
 import { woodWall, brickWall, stoneWall } from './walls.js';
@@ -116,7 +117,7 @@ export function buildWorld(M, quality = 'medium') {
     hemi.intensity *= 0.75; W.amb.intensity *= 0.55; moon.intensity *= 1.45; fill.intensity *= 1.5;
     // 1.6.0: a low moon (long shadows, lit edges on walls and trunks), cooler and brighter, and less flat fill
     hemi.intensity *= 0.8; W.amb.intensity *= 0.7; moon.intensity *= 1.3; moon.color.lerp(new THREE.Color(0x9fbaff), 0.35);
-    if (M.map === 'granny' && !LK.winter) { hemi.intensity *= 2.1; W.amb.intensity *= 2.6; } // (2.0: shaded walls keep their detail; the house itself has its own baked light)
+    if (M.map === 'granny' && !LK.winter) { hemi.intensity *= 2.5; W.amb.intensity *= 3.4; fill.intensity *= 1.5; fill.distance = 9; } // (2.0: shaded walls keep their detail; the house itself has its own baked light)
   }
 
   // ---------- sky: gradient, stars, moon with halo, drifting clouds ----------
@@ -226,7 +227,7 @@ export function buildWorld(M, quality = 'medium') {
     if (h <= 0.01) return;
     (groups[key] ||= []).push({ geo: boxGeo(hx * 2, h, hz * 2, tile), matrix: new THREE.Matrix4().makeTranslation(b.x, y0 + h / 2, b.z) });
   };
-  if (M.map === 'granny') { yard.outerWall(groups, M, R, lite); if (YARD) { yard.dressing(W, groups, M, R, lite); yard.trees(W, M, R, lite); } }
+  if (M.map === 'granny') { yard.outerWall(groups, M, R, lite); if (YARD) { yard.dressing(W, groups, M, R, lite); yard.trees(W, M, R, lite); } furnish(scene, lite); }
   const tileOf = st => st === 'stone' ? 1.15 : st === 'brick' ? 1.6 : 2;
   for (const b of M.boxes) {
     if (b.kind === 'gen' || b.kind === 'switch' || b.kind === 'logpile' || b.kind === 'mesh' || b.kind === 'bldg' || b.kind === 'hide' || b.kind === 'furn' || b.kind === 'grave' || b.style === 'picket') continue; // ('furn', 'picket': xmasworld.js) // (city buildings and hiding spots: cityworld.js) // ('mesh': drawn by the map's own model)

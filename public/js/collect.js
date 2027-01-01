@@ -7,6 +7,7 @@ import { COLLECTABLES, RARITY, VERSION } from './config.js';
 import { COLL, makeCollectable, loadViceModels, openViewer } from './vice.js';
 import { publishBoard, watchBoard } from './net.js';
 import { levelEmblem } from './icons.js';
+import { nightEnv } from './gfx.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const RNAME = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', veryrare: 'Very rare', legendary: 'Legendary' };
@@ -30,11 +31,12 @@ export async function makeThumbs(ids = COLLECTABLES.map(c => c.id)) {
   await loadViceModels(need, false);
   let r;
   try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch { return; }
-  r.setSize(160, 160); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+  r.setSize(320, 320); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.01, 20);
-  sc.add(new THREE.HemisphereLight(0xffeef6, 0x2a1030, 2.4));
-  const k = new THREE.DirectionalLight(0xffffff, 2.2); k.position.set(1.5, 2, 2.5); sc.add(k);
-  const rim = new THREE.DirectionalLight(0xff2d95, 2); rim.position.set(-2, 1, -2); sc.add(rim);
+  sc.add(new THREE.HemisphereLight(0x8ea4c8, 0x0a0806, 0.5));
+  const k = new THREE.DirectionalLight(0xffe2bc, 3.4); k.position.set(2.2, 2.4, 1.6); sc.add(k);
+  const rim = new THREE.DirectionalLight(0xa9c8ff, 3.2); rim.position.set(-2.4, 1.6, -1.8); sc.add(rim);
+  try { sc.environment = nightEnv(r, 0x3a3f4c, 0x14100c); } catch {}
   cam.position.set(0, 0.2, 3.1); cam.lookAt(0, 0, 0);
   for (const id of need) {
     const o = makeCollectable(id, 1); if (!o) continue;
@@ -49,6 +51,8 @@ function fillThumbs(root) {
   makeThumbs().then(() => root.querySelectorAll('[data-th]').forEach(el => { const t = thumbs[el.dataset.th]; if (t && !el.firstChild) el.innerHTML = `<img alt="" src="${t}">`; })).catch(() => {});
 }
 
+// what can still be found, and what you already have from events that are over
+const onShelf = p => COLLECTABLES.filter(c => !c.until || Date.now() < c.until || collsOf(p)[c.id]);
 // the shelf in the Profile panel
 export function collShelfHTML(p) {
   const C = collsOf(p), sh = showcaseOf(p);
@@ -57,8 +61,8 @@ export function collShelfHTML(p) {
     if (!o) return `<div class="cl-card locked" style="--rc:${col}" title="${esc(c.desc)}"><span class="cl-th"><i>?</i></span><b>${esc(c.name)}</b><small>${RNAME[c.rarity]} · in ${Math.round(c.chance * 100)}% of matches</small></div>`;
     return `<button class="cl-card" style="--rc:${col}" data-cl="${c.id}" title="Look at it in 3D">${thumbImg(c.id)}<b>${esc(c.name)}</b><small>${RNAME[c.rarity]} · found ×${o.n}</small><span class="cl-star ${sh.includes(c.id) ? 'on' : ''}" data-clstar="${c.id}" title="${sh.includes(c.id) ? 'Shown on your profile (click to hide)' : 'Show on your profile (max 3)'}">★</span></button>`;
   };
-  return `<div class="field"><label>Collectables <span class="hint-inline">(${collCount(p)}/${COLLECTABLES.length} found · click one to see it in 3D · ★ shows it on your profile, max 3)</span></label>
-    <div class="cl-shelf">${COLLECTABLES.map(card).join('')}</div></div>`;
+  return `<div class="field"><label>Collectables <span class="hint-inline">${onShelf(p).filter(c => C[c.id]).length} of ${onShelf(p).length}</span></label>
+    <div class="cl-shelf">${onShelf(p).map(card).join('')}</div></div>`;
 }
 export function showcaseHTML(p) {
   const sh = showcaseOf(p);

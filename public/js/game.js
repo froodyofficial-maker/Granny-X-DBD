@@ -56,7 +56,7 @@ const BEAM_MAT = new THREE.ShaderMaterial({
   vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV;
     void main(){ vY = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `varying float vY; varying vec3 vN; varying vec3 vV;
-    void main(){ float e = abs(dot(normalize(vN), normalize(vV))); float a = pow(1.0 - vY, 1.5) * 0.16 * (0.55 + 0.45 * (1.0 - e)); gl_FragColor = vec4(1.0, 0.95, 0.82, a); }`,
+    void main(){ float e = abs(dot(normalize(vN), normalize(vV))); float a = pow(1.0 - vY, 2.4) * pow(e, 2.6) * 0.055 * smoothstep(0.0, 0.03, vY); gl_FragColor = vec4(1.0, 0.93, 0.80, a); }`,
 });
 
 // proton stream: a hot orange stream wrapped round a white-blue core
@@ -100,6 +100,11 @@ const RaysShader = {
     }`,
 };
 
+// the torch's beam as a real reflector throws it: a hot middle, a soft spill and faint rings (only the light with the torch's own cone angle)
+const TORCH_A = 0.5;
+{ const a = 'light.color = spotLight.color * spotAttenuation;', C = THREE.ShaderChunk; if (C.lights_pars_begin.includes(a)) C.lights_pars_begin = C.lights_pars_begin.replace(a, `light.color = spotLight.color * spotAttenuation;
+      if (abs(spotLight.coneCos - ${Math.cos(TORCH_A).toFixed(5)}) < 0.0002) { float q = acos(clamp(angleCos, -1.0, 1.0)) / ${TORCH_A.toFixed(2)};
+        light.color *= min(1.0, 0.06 + lightDistance * 0.155) * (0.060 + 0.75 * exp(-q * q * 20.0) + 0.24 * exp(-q * q * 5.0) + 0.05 * exp(-pow((q - 0.47) * 24.0, 2.0)) + 0.035 * exp(-pow((q - 0.70) * 30.0, 2.0)) + 0.06 * exp(-pow((q - 0.9) * 22.0, 2.0))); }`); else console.warn('spot chunk changed'); }
 const PostShader = {
   uniforms: { tDiffuse: { value: null }, time: { value: 0 }, red: { value: 0 }, desat: { value: 0 }, flash: { value: 0 }, vig: { value: 0.9 }, grain: { value: 0 }, pulse: { value: 0 }, real: { value: 0 }, px: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, sharp: { value: 0.4 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -124,15 +129,15 @@ const PostShader = {
       // and contrast around mid-grey that can never push a channel negative
       float lg = dot(max(c.rgb, 0.0), vec3(0.2126, 0.7152, 0.0722));
       // 1.6.0: a stronger film grade: teal-blue shadows, warm lamp-lit highlights, more contrast and a little more colour
-      c.rgb = max(c.rgb, 0.0) * mix(vec3(0.86, 0.97, 1.12), vec3(1.12, 1.0, 0.84), smoothstep(0.02, 0.45, lg));
-      c.rgb = pow(c.rgb / 0.18, vec3(1.12)) * 0.18;
-      float ls = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); c.rgb = max(mix(vec3(ls), c.rgb, 1.12), 0.0);
+      c.rgb = max(c.rgb, 0.0) * mix(vec3(0.90, 0.98, 1.06), vec3(1.08, 1.0, 0.88), smoothstep(0.02, 0.45, lg));
+      c.rgb = pow(c.rgb / 0.18, vec3(1.16)) * 0.18;
+      float ls = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); c.rgb = max(mix(vec3(ls), c.rgb, 0.96), 0.0);
       vec2 d = vUv - 0.5; float r = length(d*vec2(1.25,1.0));
       float v = smoothstep(0.85, 0.25, r*(vig + pulse*0.25));
-      c.rgb *= mix(0.4, 1.0, v);
+      c.rgb *= mix(0.16, 1.0, v);
       float edge = smoothstep(0.25, 0.8, r);
-      c.rgb = mix(c.rgb, c.rgb * vec3(1.35, 0.35, 0.32) + vec3(0.05, 0.0, 0.0), edge * red);
-      c.rgb += vec3(0.35,0.0,0.0)*flash*edge;
+      // 2.0.1: hurt = the edges close in and the colour drains (there was a red wash over everything)
+      c.rgb *= 1.0 - edge * min(1.0, red * 1.25) * 0.85; c.rgb = mix(c.rgb, vec3(dot(c.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.03, 0.98, 0.95), min(0.75, red * 0.7) * (0.35 + 0.65 * edge)); c.rgb *= 1.0 - flash * 0.55;
       c.rgb += (rnd(vUv*vec2(1920.0,1080.0)) - 0.5) * grain;
       gl_FragColor = c;
     }`,
@@ -213,9 +218,9 @@ export class BloodDrops extends Particles {
     super(scene, THREE.NormalBlending, 0.034, max, 'droplet');
     if (lite) { this.pts.material.color.setRGB(0.42, 0.3, 0.3); this.pts.material.alphaTest = 0.12; return; } // low-end: keep the cheap point sprites
     scene.remove(this.pts);
-    this.size = new Float32Array(max); for (let i = 0; i < max; i++) this.size[i] = 0.0016 + Math.pow(Math.random(), 4) * 0.0085; // (1.9.0: a mist with a few heavy drops in it)
+    this.size = new Float32Array(max); for (let i = 0; i < max; i++) this.size[i] = 0.0007 + Math.pow(Math.random(), 5) * 0.0034; // (2.0.1: real drops are millimetres: a fine spray with a few heavy ones)
     const geo = new THREE.SphereGeometry(1, 7, 5);
-    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.14, metalness: 0, emissive: 0x060000 }), max);
+    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0, envMapIntensity: 0.3 }), max);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.mesh.frustumCulled = false; this.mesh.count = 0;
@@ -233,11 +238,11 @@ export class BloodDrops extends Particles {
       this.v.set(vx, vy, vz); if (sp > 0.01) this.q.setFromUnitVectors(this.up, this.v.multiplyScalar(1 / sp)); else this.q.identity();
       // in flight: a streak; on the ground: a flattened bead
       const lf = Math.min(1, this.life[i] / (this.maxLife[i] * 0.35)); // (landed drops shrink away: the decal stays)
-      if (onGround) this.s.set(r * 1.5 * lf, r * 0.2, r * 1.5 * lf); else this.s.set(r, r * (1.2 + Math.min(4.5, sp * 1.1)), r);
+      if (onGround) this.s.set(r * 1.5 * lf, r * 0.2, r * 1.5 * lf); else this.s.set(r, r * (1.1 + Math.min(5, sp * 0.9)), r);
       this.p.set(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]);
       this.m4.compose(this.p, onGround ? this.q.identity() : this.q, this.s);
       this.mesh.setMatrixAt(k, this.m4);
-      this.mesh.instanceColor.setXYZ(k, this.col[i * 3] * 0.62, this.col[i * 3 + 1] * 0.4, this.col[i * 3 + 2] * 0.4);
+      this.mesh.instanceColor.setXYZ(k, this.col[i * 3] * 0.34, this.col[i * 3 + 1] * 0.2, this.col[i * 3 + 2] * 0.2);
       k++;
     }
     this.mesh.count = k;
@@ -392,7 +397,8 @@ export class Game {
     this.sparks = new Particles(this.scene, THREE.AdditiveBlending, 0.12);
     // one shared spotlight for flashlights (kept in the scene so the light count never changes)
     if (this.settings.quality === 'medium' || this.settings.quality === 'high') {
-      this.torchLight = new THREE.SpotLight(0xfff0d0, 0, 16, 0.32, 0.55, 1.2);
+      // 2.0.1: a real torch: the reflector's hot middle and its rings thrown on the wall (a picture in the light), and everything in the way throws a shadow
+      const TL = this.torchLight = new THREE.SpotLight(0xffe6c4, 0, 34, TORCH_A, 0.12, 1.5); TL.castShadow = true; TL.shadow.mapSize.set(1024, 1024); TL.shadow.camera.near = 0.35; TL.shadow.camera.far = 30; TL.shadow.bias = -0.0006; TL.shadow.normalBias = 0.02; TL.shadow.autoUpdate = false; TL.shadow.needsUpdate = true;
       this.scene.add(this.torchLight, this.torchLight.target);
       this.torchBest = Infinity;
       this.filmLight = new THREE.SpotLight(0xffe2c4, 0, 14, 0.62, 0.8, 1.3); this.scene.add(this.filmLight, this.filmLight.target); // (1.9.0: the key light of the execution films)
@@ -837,7 +843,7 @@ export class Game {
     this.updateLanterns(dt, S, me);
     this.updateGore(dt, S, me);
     this.updateDark(dt, S, me);
-    updateWorld(this.W, this.M, S, this.t, dt, this.camFocus || me); if (this.W.yard) updateYard(this.W, S, this.t, this.camFocus || me, this.camera.position);
+    updateWorld(this.W, this.M, S, this.t, dt, this.camFocus || me); { const F = this.W.fill, o = this.camFocus || me, C = this.camera.position; if (F && o && this.q.shadow) { const t = this.torchLight && this.torchLight.intensity > 1 ? 1.7 : 1; F.position.set(o.x + (C.x - o.x) * 0.5, (o.y || 0) + 2.1, o.z + (C.z - o.z) * 0.5); F.intensity += ((this.fill0 ||= F.intensity * 1.25) * t - F.intensity) * 0.2; } } if (this.W.yard) updateYard(this.W, S, this.t, this.camFocus || me, this.camera.position);
     this.snowRoof(dt);
     this.updateCamera(dt, S, me);
     if (window.__cine) window.__cine(this, S, dt); // film camera (trailer capture)
@@ -1969,7 +1975,7 @@ export class Game {
     if (!c.torch) {
       const g = new THREE.Group();
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, metalness: 0.6, roughness: 0.4 }));
-      body.rotation.x = Math.PI / 2; g.add(body);
+      body.rotation.x = Math.PI / 2; g.add(body); { const sc = propsReady() && prop('torch'); if (sc) { body.visible = false; sc.position.set(0, -0.07, -0.03); g.add(sc); } } // (2.0.1: a scanned flashlight)
       const lens = new THREE.Mesh(new THREE.CircleGeometry(0.03, 12), new THREE.MeshBasicMaterial({ color: 0xfff4d0, toneMapped: false }));
       lens.position.z = 0.101; g.add(lens);
       const proton = !!(SURVIVORS[p.char] && SURVIVORS[p.char].gb);
@@ -1988,7 +1994,7 @@ export class Game {
     const hand = R.j && R.j.handR;
     if (hand) hand.getWorldPosition(g.position); else g.position.set(p.x, 1.2, p.z);
     g.rotation.set(0, p.yaw + (g.userData.proton ? (Math.random() - 0.5) * 0.05 : 0), g.userData.proton ? (Math.random() - 0.5) * 0.4 : 0, 'YXZ');
-    g.rotateX(0.06);
+    g.rotateX(p.id === this.myId && !this.camFocus ? Math.max(-0.5, Math.min(0.5, 0.04 + (this.camPitch - 0.2) * 0.9)) : 0.06);
     if (this.torchLight) {
       const cam = this.camera.position, d = (cam.x - g.position.x) ** 2 + (cam.z - g.position.z) ** 2;
       if (d < this.torchBest) { this.torchBest = d; this.torchFrom = g; }
@@ -1997,8 +2003,8 @@ export class Game {
   updateTorchLight() {
     if (!this.torchLight) return;
     const L = this.torchLight, g = this.torchFrom;
-    L.intensity = g ? 40 : 0;
-    if (g) L.color.setHex(g.userData.uv ? 0xb08aff : 0xfff0d0);
+    const k = g ? 380 * (0.97 + 0.03 * Math.sin(this.t * 31) * Math.sin(this.t * 13.7)) : 0; L.intensity += (k - L.intensity) * (g ? 0.5 : 1); if (g) L.shadow.needsUpdate = true;
+    if (g) L.color.setHex(g.userData.uv ? 0xb08aff : 0xffe6c4);
     if (g) {
       L.position.copy(g.position);
       const f = new THREE.Vector3(0, 0, 9).applyQuaternion(g.quaternion);
@@ -2362,7 +2368,7 @@ export class Game {
 this.earX = me.x; this.earZ = me.z;
     sound.occ ||= null; if (this.occFor !== this.M) { this.occFor = this.M; const M = this.M; sound.occ = (x, z) => { const inA = this.indoorsAt(this.earX, this.earZ), inB = this.indoorsAt(x, z); return losBlocked(M, this.earX, this.earZ, x, z) ? (inA !== inB ? 0.8 : 0.45) : inA !== inB ? 0.3 : 0; }; }
     if ((this.ambT = (this.ambT || 0) - 1) <= 0) { this.ambT = 15; sound.space(this.indoorsAt(me.x, me.z) || me.fl > 0); sound.ambience(true, { snow: this.snowy() }); }
-    if (this.M.map === 'granny') sound.spot('clock', 4.7, 0.6, me.fl > 0 ? 0.25 : 0.9, 2.5, 15);
+    if (this.M.map === 'granny') sound.spot('clock', 13.1, -4.5, me.fl > 0 ? 0.25 : 0.9, 2.5, 15);
     sound.breath(me.role !== 'survivor' || me.st !== 'ok' ? 0 : Math.min(0.5, (me.hp < 2 ? 0.2 : 0) + (chase > 0.35 ? 0.24 : intensity > 0.55 ? 0.1 : 0)), me.char === 'mara' || me.char === 'june');
     this.terrorI = intensity;
     sound.gens(this.M.gens.map((g, i) => ({ x: g.x, z: g.z, rep: S.gens[i].n > 0, done: S.gens[i].done })));
@@ -2476,25 +2482,23 @@ this.earX = me.x; this.earZ = me.z;
             const dl = ((this.downLog ||= {})[e.id] ||= []); dl.push(this.t); while (dl.length && dl[0] < this.t - 60) dl.shift();
             if (dl.length >= 2) this.petSay(e.id, 'cock', 20);
           }
-          if (e.by === this.myId) { this.shake = 0.45; this.hitStop = 0.08; this.splat(); }
+          if (e.by === this.myId) { this.shake = 0.45; this.hitStop = 0.08; this.splat(0.8, true); }
           sound.play('hit', e.x, e.z, { pitch: pitchOf(e.id), down: e.down });
           {
             const kp = S && playerById(S, e.by);
             let dx = kp ? e.x - kp.x : Math.random() - 0.5, dz = kp ? e.z - kp.z : Math.random() - 0.5; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
             const gy = hc ? hc.h || 0 : 0; this.blood.ground = gy;
             // 1.7.0: the blow opens a gash where it landed, blood is thrown off the weapon's path, a mist and bits of flesh
-            if (this.sheets) this.sheets.burst(e.x, (hc && hc.h || 0) + 1.2, e.z, dx, 0.25, dz, e.down ? 5 : 3, e.down ? 0.5 : 0.36);
             if (hc && hc.rig.gore) { const a = Math.atan2(-dx, -dz) - hc.yaw; hitWound(hc.rig.gore, a, !!e.down); if (e.down) hitWound(hc.rig.gore, a + 0.5, true); }
-            this.blood.spray(e.x, gy + 1.2, e.z, 90, 0x6a0303, dx, dz, 5, 1.4);
-            this.blood.spray(e.x, gy + 1.15, e.z, 30, 0x8a0606, -dz * 0.6 + dx * 0.5, dx * 0.6 + dz * 0.5, 3.2, 1.1);
-            this.blood.spawn(e.x, gy + 1.1, e.z, 30, 0x4a0202, 1.6, 1.2, -9.8, 0.6);
-            this.gibs.burst(e.x, gy + 1.1, e.z, e.down ? 7 : 3, dx, dz, 3, gy);
-            this.decals.add(e.x + dx * 1.1, e.z + dz * 1.1, 1.8 + Math.random() * 0.6, 2, Math.atan2(dx, dz), gy);
+            this.blood.spray(e.x, gy + 1.2, e.z, e.down ? 210 : 150, 0x6a0303, dx, dz, 5, 1.4);
+            this.blood.spray(e.x, gy + 1.15, e.z, 70, 0x7a0404, -dz * 0.6 + dx * 0.5, dx * 0.6 + dz * 0.5, 3.2, 1.1);
+            this.blood.spawn(e.x, gy + 1.1, e.z, 50, 0x4a0202, 1.6, 1.2, -9.8, 0.6); // (2.0.1: no lumps of flesh from a blow with a bat)
+            this.decals.add(e.x + dx * 1.05, e.z + dz * 1.05, 1.9 + Math.random() * 0.5, 2, Math.atan2(dx, dz), gy);
             this.decals.add(e.x + dx * 0.3, e.z + dz * 0.3, 0.9, 0, undefined, gy);
             if (e.down) this.decals.add(e.x, e.z, 1.3, 1, undefined, gy);
             this.blood.ground = 0;
           }
-          if (e.id === this.myId) { this.flash = 1; this.shake = 0.6; this.splat(0.55); }
+          if (e.id === this.myId) { this.flash = 1; this.shake = 0.6; this.splat(1); }
           if (e.by === this.myId && this.view) this.view.userData.bloody = Math.min(1, (this.view.userData.bloody || 0) + 0.5);
           break;
         }
@@ -2892,10 +2896,10 @@ this.earX = me.x; this.earZ = me.z;
     box.querySelector('[data-x]').onclick = () => box.remove();
   }
 
-  splat(op = 1) {
+  splat(op = 1, fine = false) {
     const el = $('splat'); if (!el) return;
     el.style.setProperty('--sp', op);
-    el.style.transform = `rotate(${(Math.random() * 40 - 20).toFixed(0)}deg) scale(${(0.9 + Math.random() * 0.3).toFixed(2)})`;
+    el.style.setProperty('--sx', Math.random() < 0.5 ? -1 : 1); el.classList.toggle('b', Math.random() < 0.5); el.classList.toggle('k', !!fine);
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
   feed(text, cls = '') {
@@ -3373,21 +3377,31 @@ this.earX = me.x; this.earZ = me.z;
     // Angeline's Yellow Eyes beam, made now for every Angeline in the match (it's hidden: shown for the warm-up below)
     try { const S0 = this.session.state && this.session.state(); for (const q of (S0 && S0.players) || []) { if (q.char !== 'angeline') continue; const c = this.chars.get(q.id); if (c && c.rig) this.updateBeam(c, { aim: false, id: q.id, yaw: 0 }, c.rig); } } catch (e) {}
     props.traverse(o => { o.frustumCulled = false; }); sc.add(props);
-    sc.traverse(o => { if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite) || !o.material || o.visible) return; for (let q = o; q && q !== sc; q = q.parent) if (!q.visible) { q.visible = true; unhid.push(q); } });
+    const ready = () => { const gl = r.getContext(); if (gl.isContextLost()) return Promise.resolve(); const f = gl.fenceSync && gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!f) return wait(); return new Promise(res => { const t0 = performance.now(), iv = () => { const s = gl.isContextLost() ? gl.TIMEOUT_EXPIRED : gl.clientWaitSync(f, 0, 0); if (s !== gl.TIMEOUT_EXPIRED || performance.now() - t0 > 8000 || gl.isContextLost()) { gl.deleteSync(f); res(); } else setTimeout(iv, 8); }; setTimeout(iv, 4); }); };
+    // 2.0.1: grass is hundreds of thousands of blades in tiles that share two shaders: two tiles stand in for all of them here
+    let gs = 0; const rest = new Set(); sc.traverse(o => { if (o.name === 'grass' && ++gs > 6) rest.add(o); });
+    sc.traverse(o => { if (!(o.isMesh || o.isLine || o.isPoints || o.isSprite) || !o.material || o.visible || rest.has(o)) return; for (let q = o; q && q !== sc; q = q.parent) if (!q.visible) { q.visible = true; unhid.push(q); } });
     // 3) shaders in the background, for the same target the match draws into (post-processing: a render target)
     if (r.extensions.has('KHR_parallel_shader_compile')) {
       const rt = this.composer ? new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }) : null;
-      let p = null;
-      try { r.setRenderTarget(rt); p = r.compileAsync(sc, cam); } catch (e) { console.warn('warm-up compile', e); } finally { r.setRenderTarget(null); }
-      if (p) await Promise.race([p.catch(() => {}), new Promise(res => setTimeout(res, 30000))]);
+      // 2.0.1: a few shaders at a time (all at once kept the graphics process busy for so long that Windows could reset the driver)
+      const seen = new Set(), todo = []; sc.traverse(o => { if (!o.material || !(o.isMesh || o.isLine || o.isPoints || o.isSprite) || rest.has(o)) return; const k = [].concat(o.material).map(m => m.uuid).join() + (o.isSkinnedMesh ? 's' : '') + (o.isInstancedMesh ? 'i' : ''); if (!seen.has(k)) { seen.add(k); todo.push(o); } });
+      for (let i = 0; i < todo.length; i += 6) {
+        const ps = []; try { r.setRenderTarget(rt); for (const o of todo.slice(i, i + 6)) { const kids = o.children; o.children = []; try { ps.push(r.compileAsync(o, cam, sc)); } finally { o.children = kids; } } } catch (e) { console.warn('warm-up compile', e); } finally { r.setRenderTarget(null); }
+        await Promise.race([Promise.all(ps.map(p => p.catch(() => {}))), new Promise(res => setTimeout(res, 20000))]); if (this.disposed) return;
+      }
       if (rt) rt.dispose();
       if (this.disposed) return;
     }
     // 4) one real frame behind the loading screen: shadows, post-processing and anything left over
     // everything drawn once (frustum culling off), so every mesh's data is on the graphics card before the match starts, not
     // uploaded the first time it comes into view
-    const culled = []; sc.traverse(o => { if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) { o.frustumCulled = false; culled.push(o); } });
-    try { const ac = this.composer; if (ac) ac.render(); else r.render(sc, cam); } catch (e) {}
+    const culled = []; sc.traverse(o => { if (o.frustumCulled && !rest.has(o) && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) { o.frustumCulled = false; culled.push(o); } });
+    // 2.0.1: in handfuls, each finished before the next is sent: one frame with the whole map in it could hang a graphics card
+    const all = []; sc.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.visible) all.push(o); }); const sh0 = r.shadowMap.autoUpdate, small = this.composer ? new THREE.WebGLRenderTarget(256, 144, { type: THREE.HalfFloatType }) : null, lay = all.map(o => o.layers.mask);
+    try { for (const o of all) o.layers.mask = 0; const C0 = cam.layers.mask; cam.layers.mask = 1;
+      for (let i = 0; i < all.length; i += 40) { for (let k = i; k < Math.min(all.length, i + 40); k++) all[k].layers.mask = rest.has(all[k]) ? 0 : 1; r.setRenderTarget(small); r.shadowMap.needsUpdate = true; r.render(sc, cam); r.setRenderTarget(null); for (let k = i; k < Math.min(all.length, i + 40); k++) all[k].layers.mask = 0; await ready(); if (this.disposed || r.getContext().isContextLost()) break; }
+      cam.layers.mask = C0; } catch (e) { console.warn('warm-up draw', e); } finally { all.forEach((o, i) => { o.layers.mask = lay[i]; }); r.setRenderTarget(null); r.shadowMap.autoUpdate = sh0; small && small.dispose(); }
     for (const o of culled) o.frustumCulled = true;
     for (const o of unhid) o.visible = false;
     sc.remove(props);

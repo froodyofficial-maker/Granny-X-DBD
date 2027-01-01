@@ -90,7 +90,7 @@ export function buildGrannyHouse(seed) {
   const post = (x, z, r, h, kind, o = {}) => { const c = { x, z, r, h, kind, nocast: true, ...o }; M.circles.push(c); return c; };
   M.yardTrees = [[-17, -25.3], [27.2, -6.5], [-26.6, -13.5], [-14.5, 26.6], [10.4, 21.6]].map(([x, z], i) => { const s = 0.58 + R() * 0.16; post(x, z, 0.95 * s, 6, 'ytree', { nocast: false }); return { x, z, s, rot: i * 1.9 + R() * 2 }; });
   M.graves = [[-26.4, 18.9], [-24.5, 18.7], [-22.5, 19], [-25.2, 21.6], [-23.2, 21.9], [-21.2, 21.8], [-22.3, 24.7], [-20.1, 24.9]].map(([x, z], i) => { M.boxes.push({ x, z, hx: 0.36, hz: 0.14, h: 1, kind: 'grave', style: 'stone', nocast: true }); return { x, z, k: i % 4 === 2 ? 'cross' : 'slab', r: R() }; });
-  M.well = post(12, 0.6, 1.02, 1, 'well'); M.statue = post(0.5, 17, 0.5, 2, 'statue'); M.rocker = post(6.9, 5.7, 0.42, 1, 'rocker');
+  M.well = post(12, 0.6, 1.02, 1, 'well'); M.rocker = post(6.9, 5.7, 0.42, 1, 'rocker');
 
   // ---------- generators and hooks ----------
   // Each one needs open ground around it (so it never plugs a doorway or a gap between walls), and is

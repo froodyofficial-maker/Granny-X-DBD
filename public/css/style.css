@@ -188,9 +188,10 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border: 1px soli
 #fx-frost { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 35%, rgba(170,220,255,.55) 85%, rgba(230,245,255,.85) 100%); box-shadow: inset 0 0 120px rgba(200,235,255,.6); mix-blend-mode: screen; }
 #fx-curse { inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 22%, rgba(10,6,14,.75) 70%, rgba(0,0,0,.97) 100%); }
 #fx-tele { inset: 0; opacity: 0; background: radial-gradient(circle at center, rgba(0,0,0,.2) 0%, rgba(4,30,10,.95) 70%); }
-#splat { left: 50%; top: 46%; width: min(70vw, 900px); height: min(70vw, 900px); margin: calc(min(70vw, 900px) / -2) 0 0 calc(min(70vw, 900px) / -2); opacity: 0;
-  background: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 200 200%27%3E%3Cdefs%3E%3CradialGradient id=%27g%27 cx=%27.45%27 cy=%27.4%27%3E%3Cstop offset=%270%27 stop-color=%27%239a0c08%27/%3E%3Cstop offset=%27.7%27 stop-color=%27%236a0604%27/%3E%3Cstop offset=%271%27 stop-color=%27%233a0202%27/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill=%27url%28%23g%29%27%3E%3Cpath d=%27M100 70c14 2 30 10 28 26s-8 20-4 30-12 16-26 12-30-4-30-20 8-18 4-28 14-22 28-20z%27/%3E%3Cellipse cx=%2758%27 cy=%2784%27 rx=%2722%27 ry=%278%27 transform=%27rotate%28-25 58 84%29%27/%3E%3Cellipse cx=%27148%27 cy=%27110%27 rx=%2726%27 ry=%277%27 transform=%27rotate%2818 148 110%29%27/%3E%3Ccircle cx=%2734%27 cy=%2766%27 r=%276%27/%3E%3Ccircle cx=%27166%27 cy=%2772%27 r=%275%27/%3E%3Ccircle cx=%27176%27 cy=%27132%27 r=%277%27/%3E%3Ccircle cx=%27122%27 cy=%27160%27 r=%275%27/%3E%3Ccircle cx=%2766%27 cy=%27142%27 r=%278%27/%3E%3Ccircle cx=%2722%27 cy=%27108%27 r=%274%27/%3E%3Ccircle cx=%27150%27 cy=%2752%27 r=%273%27/%3E%3Ccircle cx=%2784%27 cy=%2740%27 r=%274%27/%3E%3C/g%3E%3Cg stroke=%27%236a0604%27 stroke-linecap=%27round%27%3E%3Cpath d=%27M92 128v52%27 stroke-width=%275%27/%3E%3Cpath d=%27M110 134v38%27 stroke-width=%274%27/%3E%3Cpath d=%27M76 120v30%27 stroke-width=%273%27/%3E%3Cpath d=%27M126 124v24%27 stroke-width=%273%27/%3E%3Cpath d=%27M66 150v26%27 stroke-width=%273%27/%3E%3C/g%3E%3Cg fill=%27%236a0604%27%3E%3Ccircle cx=%2792%27 cy=%27182%27 r=%275%27/%3E%3Ccircle cx=%27110%27 cy=%27174%27 r=%274%27/%3E%3Ccircle cx=%2766%27 cy=%27178%27 r=%273.5%27/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat; }
-#splat.show { animation: splat 1.8s ease-out; }
+#splat { inset: 0; opacity: 0; background: url(../img/fx/lens1.webp) center / 100% 100% no-repeat; will-change: opacity, transform; transform-origin: 50% 0; }
+#splat.b { background-image: url(../img/fx/lens2.webp); } #splat.k { background-image: url(../img/fx/lens3.webp); }
+#splat.show { animation: lens 5.2s cubic-bezier(.2,.6,.3,1); } #splat.k.show { animation-duration: 2.6s; }
+@keyframes lens { 0% { opacity: 0; transform: scaleX(var(--sx,1)) scale(1.05); } 3% { opacity: var(--sp,1); transform: scaleX(var(--sx,1)); } 45% { opacity: calc(var(--sp,1) * .92); } 100% { opacity: 0; transform: scaleX(var(--sx,1)) scaleY(1.045); } }
 @keyframes splat { 0% { opacity: calc(.92 * var(--sp, 1)) } 10% { opacity: calc(.9 * var(--sp, 1)) } 65% { opacity: calc(.5 * var(--sp, 1)) } 100% { opacity: 0 } }
 
 #objective { top: 22px; left: 26px; display: flex; align-items: center; gap: 12px; text-shadow: 0 2px 6px #000; }
@@ -1769,3 +1770,6 @@ input[type=range]::-webkit-slider-runnable-track { height: 2px; background: line
 
 /* 2.0: one map for now, so nothing to choose */
 .one-map { display: none !important; }
+/* 2.0.1: the graphics card dropped the picture: black and a line of text, never a white window */
+html, body, #game { background: #020304; } html.gfx-lost #hud { visibility: hidden; }
+html.gfx-lost #game::after { content: 'Restarting the graphics'; position: fixed; inset: 0; display: grid; place-items: center; color: #cfd6e0; font-size: 22px; letter-spacing: .08em; }

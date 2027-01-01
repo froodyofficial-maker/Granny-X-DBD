@@ -523,10 +523,8 @@ export const VERSION = '2.0.0';
 export const COLLECTABLES = [
   { id: 'monster', name: 'GTA VI Monster Can', chance: 0.10, until: Date.UTC(2026, 11, 1), rarity: 'legendary', glb: 'monster_can', h: 0.5, desc: 'A Monster Energy can in the GTA VI design. Only one match in ten has one, hidden somewhere on the map.' },
   { id: 'gtacase', name: 'GTA VI Game Case', chance: 0.18, until: Date.UTC(2026, 11, 1), rarity: 'veryrare', glb: 'phone_case', h: 0.42, desc: 'A PlayStation copy of GTA VI. Someone left it lying around.' },
-  { id: 'goldted', name: 'Golden Teddy', chance: 0.30, rarity: 'rare', glb: 'teddy', h: 0.42, tint: 0xd9a63a, desc: "Granny's teddy, dipped in gold." },
-  { id: 'page', name: "Slendrina's Page", chance: 0.45, rarity: 'uncommon', h: 0.4, desc: 'A torn page with a scribbled warning: SHE IS WATCHING.' },
-  { id: 'key', name: 'Rusty Padlock Key', chance: 0.60, rarity: 'common', h: 0.32, desc: "A key to one of Granny's padlocks. Nobody remembers which one." },
-  { id: 'bulb', name: 'Basement Bulb', chance: 0.70, rarity: 'common', h: 0.34, desc: 'The swinging bulb from the loading screen. Still warm.' },
+  { id: 'goldted', name: 'Golden Teddy', chance: 0.30, rarity: 'rare', glb: 'teddy', h: 0.42, tint: 0xd9a63a, desc: "Granny's teddy in solid gold." },
+  { id: 'bulb', name: 'Cellar Bulb', chance: 0.70, rarity: 'common', h: 0.3, desc: 'The light bulb from her cellar.' },
 ];
 export const RARITY = { common: '#b8b0a4', uncommon: '#6fcf6a', rare: '#5aa7ff', veryrare: '#b469ff', legendary: '#ffb42e' };
 // Inbox entries with `email: true` are big updates: they are emailed to newsletter subscribers

@@ -18,13 +18,15 @@ export function loadHouse(n, lite) {
 }
 export const houseReady = n => !!H[n];
 // the surfaces already hold the sky's light: the scene's flat fill would only wash them out
-const own = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );', 'vec3 irradiance = vec3( 0.0 );').replace(/#if \( NUM_HEMI_LIGHTS > 0 \)[\s\S]*?#endif/, '')); }; m.customProgramCacheKey = () => 'house'; return m; };
+// 2.0.1: light falls off into real darkness: the baked picture's dim parts go down, where a lamp stands stays as it was
+const DARK = s => { s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvec3 dkLM(vec3 c){ float l = dot(c, vec3(.3, .59, .11)); return c * clamp(.10 + l * 3.4, 0., 1.15); }'); for (const k of ['lights_fragment_maps']) s.fragmentShader = s.fragmentShader.replace('#include <' + k + '>', THREE.ShaderChunk[k].replace('lightMapTexel.rgb', 'dkLM(lightMapTexel.rgb)')); s.fragmentShader = s.fragmentShader.replace('lightMapTexel.rgb * lightMapIntensity * RECIPROCAL_PI', 'dkLM(lightMapTexel.rgb) * lightMapIntensity * RECIPROCAL_PI'); };
+const own = m => { m.onBeforeCompile = s => { DARK(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );', 'vec3 irradiance = vec3( 0.0 );').replace(/#if \( NUM_HEMI_LIGHTS > 0 \)[\s\S]*?#endif/, '')); }; m.customProgramCacheKey = () => 'house'; return m; };
 export function makeHouse(n, lite, k = lite ? 4.2 : 7) {
   const X = H[n]; if (!X) return null; const G = new THREE.Group(), I = X.img, lm = I.lm || I.lm2, LI = Math.PI / X.h.lm * k;
   X.h.parts.forEach((p, i) => {
     const map = I[p.im || p.n], glow = p.n === 'glass' ? 0x6f8fd0 : p.n === 'glassW' ? 0xffa04a : 0; let m;
     if (p.n === 'Trees') m = new THREE.MeshBasicMaterial({ color: 0x0b0e14, alphaMap: null, map, transparent: false, alphaTest: p.a ? .4 : 0, side: THREE.DoubleSide });
-    else if (lite) m = new THREE.MeshBasicMaterial({ map, lightMap: glow ? null : lm, lightMapIntensity: LI, side: THREE.DoubleSide, alphaTest: p.a ? .4 : 0, color: glow ? new THREE.Color(glow).multiplyScalar(p.n === 'glassW' ? 2.6 : .9) : 0xffffff });
+    else if (lite) m = new THREE.MeshBasicMaterial({ map, lightMap: glow ? null : lm, lightMapIntensity: LI, side: THREE.DoubleSide, alphaTest: p.a ? .4 : 0, color: glow ? new THREE.Color(glow).multiplyScalar(p.n === 'glassW' ? 1.5 : .35) : 0xffffff }), m.onBeforeCompile = DARK;
     else m = own(new THREE.MeshStandardMaterial({ map, normalMap: I[p.n + '_n'] || null, normalScale: new THREE.Vector2(.9, -.9), roughness: p.r ?? .8, metalness: 0, lightMap: lm, lightMapIntensity: LI, envMapIntensity: .25, side: THREE.DoubleSide, alphaTest: p.a ? .4 : 0, ...(glow ? { emissive: glow, emissiveMap: map, emissiveIntensity: p.n === 'glassW' ? 2.2 : .5, roughness: .25 } : {}) }));
     const o = new THREE.Mesh(X.geo[i], m); o.name = p.n; o.castShadow = p.n !== 'Trees' && !glow; o.receiveShadow = true; o.matrixAutoUpdate = false; G.add(o);
   });

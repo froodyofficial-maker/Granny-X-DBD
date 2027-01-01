@@ -35,8 +35,13 @@ if (argv.includes('--gpu')) { try { fs.unlinkSync(safeFlag); } catch {} }
 // after two crashes): every new version and every day the graphics card gets another try
 try { if (fs.existsSync(safeFlag)) { const st = fs.statSync(safeFlag), txt = fs.readFileSync(safeFlag, 'utf8'); if (!txt.includes('v' + VERSION + ' ') || Date.now() - st.mtimeMs > 864e5) fs.unlinkSync(safeFlag); } } catch {}
 const safe = argv.includes('--safe-graphics') || fs.existsSync(safeFlag);
+// 2.0.1: between the normal way of drawing (Direct3D) and software there is a third: the same graphics card through OpenGL. A card whose driver gives up
+// on one usually runs the other at full speed, so that is tried first and remembered for this version.
+const glFlag = path.join(dataDir, 'graphics-gl');
+try { if (argv.includes('--gpu') || (fs.existsSync(glFlag) && !fs.readFileSync(glFlag, 'utf8').includes('v' + VERSION + ' '))) fs.unlinkSync(glFlag); } catch {}
+const viaGL = !safe && fs.existsSync(glFlag);
 log(`start v${VERSION} electron ${process.versions.electron} windows ${os.release()} ${os.arch()}`,
-  portableExe ? 'portable' : 'unpacked', safe ? 'safe-graphics' : 'gpu', 'from', process.execPath);
+  portableExe ? 'portable' : 'unpacked', safe ? 'safe-graphics' : viaGL ? 'gpu-opengl' : 'gpu', 'from', process.execPath);
 if (safe) {
   app.disableHardwareAcceleration();
   app.commandLine.appendSwitch('use-angle', 'swiftshader');
@@ -45,6 +50,8 @@ if (safe) {
   // 1.6.0: on gaming laptops (NVIDIA Optimus / AMD switchable) Chromium otherwise draws on the weak built-in GPU (~40 fps on an
   // RTX 4070 laptop): ask Windows for the high-performance one
   app.commandLine.appendSwitch('force_high_performance_gpu');
+  app.commandLine.appendSwitch('disable-gpu-watchdog'); // (2.0.1: compiling the shaders can keep the graphics process busy for a while: don't shoot it for that)
+  if (viaGL) app.commandLine.appendSwitch('use-angle', 'gl');
 }
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');      // software WebGL is allowed as a fallback
 app.commandLine.appendSwitch('disable-renderer-backgrounding'); // an online host keeps running when alt-tabbed
@@ -72,6 +79,16 @@ function toSafeMode(why) {
   app.exit(0);
   return true;
 }
+
+// the graphics card dropped the picture: start again on OpenGL (once per version), before anyone has to look at a white window
+function toGL(why) {
+  if (safe || viaGL || restarting) return false; restarting = true; log('switching to OpenGL:', why);
+  try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(glFlag, 'v' + VERSION + ' ' + why); } catch {}
+  const args = argv.filter(a => a !== '--gpu' && a !== '--safe-graphics');
+  if (portableExe && fs.existsSync(portableExe)) app.relaunch({ execPath: portableExe, args }); else app.relaunch({ args });
+  app.exit(0); return true;
+}
+ipcMain.on('gdbd-gfxlost', (e, q) => { log('graphics context lost, quality', String(q).slice(0, 12)); setTimeout(() => toGL('context lost'), 300); });
 
 // saves on disk (see preload.js): written to a temp file first, then renamed, so a crash never leaves half a file
 const saveDir = path.join(dataDir, 'saves');
@@ -116,6 +133,7 @@ function boot() {
   app.on('child-process-gone', (e, d) => {
     log('child process gone:', d.type, d.reason, d.exitCode);
     if (d.type === 'GPU' && d.reason !== 'clean-exit') {
+      if (toGL('graphics process: ' + d.reason)) return;
       const now = Date.now(); gpuCrashes.push(now);
       while (gpuCrashes.length && now - gpuCrashes[0] > 60000) gpuCrashes.shift();
       if (gpuCrashes.length >= 2) toSafeMode('graphics process crashed ' + gpuCrashes.length + ' times');

@@ -14,6 +14,7 @@ import { GFX } from './gfx.js';
 import { b64buf, heavy } from './heavy.js';
 import { freddyOver } from './realism.js';
 import { fixModelBlood } from './bloodfx.js';
+import { propsReady, propGeo, propMat } from './props.js';
 import { enhanceCharacter } from './matfx.js';
 
 const M = {}, loading = {}, waiters = {};
@@ -456,7 +457,22 @@ export function animateSlendrina(R, s, dt) {
   const lean = s.exec ? 0.12 : s.atk === 1 ? 0.28 : s.stun ? -0.22 : s.speed > 2 ? 0.1 : 0;
   R.holder.rotation.x += (lean - R.holder.rotation.x) * Math.min(1, dt * 8);
 }
+// 2.0.1: her bat is a scanned one now (tools/maps/props.py, blood and all), laid exactly where the old one was held
+let batDone = false;
+function newBat() {
+  if (batDone || !propsReady() || !M.granny) return; const g0 = propGeo('bat'), m0 = propMat('bat'); if (!g0 || !m0) return; batDone = true;
+  const V3 = THREE.Vector3, ends = (g, ax) => { const P = g.attributes.position, v = new V3(), b = new THREE.Box3().setFromBufferAttribute(P), lo = b.min.getComponent(ax), hi = b.max.getComponent(ax), L = hi - lo, o = [0, 1, 2].filter(i => i !== ax), c = b.getCenter(new V3()); let r0 = 0, r1 = 0, a = new V3(), z = new V3(), na = 0, nz = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const t = (v.getComponent(ax) - lo) / L; if (t < 0.14) { a.add(v); na++; } if (t > 0.86) { z.add(v); nz++; } } a.divideScalar(na || 1); z.divideScalar(nz || 1); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const t = (v.getComponent(ax) - lo) / L, d = Math.hypot(v.getComponent(o[0]) - (t < 0.5 ? a : z).getComponent(o[0]), v.getComponent(o[1]) - (t < 0.5 ? a : z).getComponent(o[1])); if (t < 0.14) r0 = Math.max(r0, d); if (t > 0.86) r1 = Math.max(r1, d); } void c; return r1 >= r0 ? { grip: a, tip: z, L } : { grip: z, tip: a, L }; };
+  const N = ends(g0, 1);
+  M.granny.g.scene.traverse(o => {
+    if (!o.isMesh || !o.material) return; if (o.material.name === 'Blood') { o.visible = false; return; } if (o.material.name !== 'ASHSEN_2') return;
+    const b = new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position), sz = b.getSize(new V3()), ax = sz.x > sz.y ? (sz.x > sz.z ? 0 : 2) : sz.y > sz.z ? 1 : 2, O = ends(o.geometry, ax); // (the blood shell sits at the far end: x up)
+    const k = O.L / N.L * 1.02, d0 = N.tip.clone().sub(N.grip).normalize(), tipX = O.tip, d1 = tipX.clone().sub(O.grip).normalize(), g = g0.clone(), mid0 = N.tip.clone().add(N.grip).multiplyScalar(0.5), mid1 = O.tip.clone().add(O.grip).multiplyScalar(0.5);
+    g.applyMatrix4(new THREE.Matrix4().makeTranslation(mid1.x, mid1.y, mid1.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(d0, d1))).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-mid0.x, -mid0.y, -mid0.z)));
+    o.geometry = g; const m = m0.clone(); m.name = 'ASHSEN_2'; m.metalness = 0; o.material = m;
+  });
+}
 export function makeGrannyGlb(sk = {}, lite = false) {
+  newBat();
   if (sk.grandpa) {
     if (!M.grandpa) return null;
     const R = new AnimRig('grandpa', sk, lite);

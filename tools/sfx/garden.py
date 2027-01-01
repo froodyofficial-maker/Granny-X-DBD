@@ -96,6 +96,9 @@ as_was('chest', *[wet(mix([(cut(386207, 0, .18, p=.7, g=.4), 0), (cut(104095, .3
 as_was('trap', *[wet(mix([(cut(386196, .165, .55, p=q), 0), (cut(386196, .165, .5, p=q * 1.5, g=.5), .004), (cut(54850, IM[1], .2, p=1.2, g=.6), 0), (cut(386213, .03, .5, p=.9, g=.5), .03), (cut(395423, SP[0], .3, p=.8, g=.5), .01)]), HALL, .15) for q in (.82, .95)])
 as_was('trapset', *[mix([(cut(386203, 0, .3, p=.7, g=.6), 0), (cut(386207, 0, .2, p=.6, g=.7), .32), (cut(386196, .165, .5, p=q, g=.5), .62), (cut(386213, .1, .5, p=.8, g=.4), .7)]) for q in (1.2, 1.35)])
 as_was('chain', *[wet(mix([(cut(386213, .03, .6, p=q), 0), (cut(386173, 0, .75, p=q, g=.8), .1), (cut(386173, .1, .7, p=q * .85, g=.6), .55)]), HALL, .2) for q in (.8, .9, 1)])
+# (2.0.1: these two had a roar and a shriek in them)
+as_was('sacrifice', wet(mix([(cut(400866, .02, 1.6, p=.42, lp=900), 0), (low(46, 24, 2.6, 1.2), 0), (cut(386213, .03, .7, p=.55, g=.6), .15), (cut(399453, 0, 3.3, p=.45, lp=1400, fi=.5, fo=1.5, g=.5), .4), (cut(249811, .62, 1.0, p=.55, g=.5), .7), (cut(386173, 0, .8, p=.6, g=.45), 2.1), (cut(400866, 1.75, 1.5, p=.38, lp=700, g=.7), 3.0)]), FAR, .55))
+as_was('spotted', *[wet(mix([(cut(369075, 0, 1.6, p=.5, lp=1200), 0), (low(62, 27, 1.5, 1.2), 0), (cut(399449, .3, 2.4, p=q, lp=2200, fi=.02, fo=1.2, g=.55), .02), (cut(400866, .02, 1.4, p=.6, lp=1600, g=.5), 0)]), FAR, .45) for q in (.42, .5, .36)])
 as_was('gen', wet(mix([(cut(156358, 0, 7.5, p=.92, lp=7000, fi=.01, fo=3), 0), (cut(386226, 0, .6, p=.6, g=.5), 0)]), FAR, .18))
 x = filt(raw(398675), 6500, 45); x = x[:len(x) // 2 * 2]; f = int(.05 * SR); y = x[f:].copy(); y[-f:] = y[-f:] * np.linspace(1, 0, f) + x[:f] * np.linspace(0, 1, f); b2 = resample(filt(raw(222805), 900, 40), int(len(raw(222805)) * 1.05)); y = y + np.resize(np.concatenate([b2, b2[::-1]]), len(y)) / np.abs(b2).max() * .12 * np.abs(y).max(); loop('gen_run', loud(was('gen_run')) - .5, y)
 T, t = 15.0, .15; y = np.zeros(int(T * SR)); r = np.random.default_rng(6); kit = [(386203, 0, .35), (386207, 0, .5), (386205, .3, .7), (386205, 1.9, .6), (386205, 3.3, .6), (399011, .02, .45), (265311, 5.9, .9), (265311, 13.2, 1.1), (265311, 21, 1.0), (386196, .165, .4), (386207, 0, .5), (386203, 0, .35)]
@@ -110,7 +113,7 @@ def add(k, data, lp=None):
 if '-v' in sys.argv: # (how loud the old ones were, to sit beside them)
     for k in S: print(k, 'new', [round(20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-9), 1) for x in S[k]][:4], 'old', [round(20 * np.log10(np.sqrt((pcm((['-i', '-'], b[base + o[0]:base + o[0] + o[1]])) ** 2).mean()) + 1e-9), 1) for o in old.get(k, [])][:4])
 for k, v in old.items():
-    if k not in S and k not in LOOPS:
+    if k not in S and k not in LOOPS and k not in ('roar', 'laugh', 'grunt', 'screech'): # (killers have no voice since 2.0.1)
         for o in v: add(k, b[base + o[0]:base + o[0] + o[1]], o[2:])
 jobs = [(k, x, None, 96) for k, t in S.items() for x in t] + [(k, np.concatenate([a[:, -8820:], a, a[:, :8820]], 1), [.2, round(.2 + a.shape[1] / SR, 5)], 112 if len(a) > 1 else 72) for k, a in LOOPS.items()]
 with ThreadPoolExecutor(4) as ex: E = list(ex.map(lambda j: enc(j[1], j[3]), jobs))

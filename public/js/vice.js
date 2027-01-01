@@ -3,6 +3,7 @@
 // PlayStation case), teddy.glb; the page, the key and the bulb are made here.
 import * as THREE from 'three';
 import { COLLECTABLES, RARITY } from './config.js';
+import { propGeo, propMat } from './props.js';
 import { loadSkinModel, glbScene } from './grannyGlb.js';
 import { heightAt } from './map.js';
 
@@ -37,34 +38,12 @@ function fit(obj, h) {
 }
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0, ...o });
 
-function makePage() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 340; const x = c.getContext('2d');
-  x.fillStyle = '#e9e1cc'; x.fillRect(0, 0, 256, 340);
-  for (let i = 0; i < 1400; i++) { x.fillStyle = `rgba(90,70,40,${Math.random() * 0.06})`; x.fillRect(Math.random() * 256, Math.random() * 340, 2, 2); }
-  x.strokeStyle = '#1a1414'; x.lineWidth = 4; x.font = 'bold 40px serif'; x.fillStyle = '#1a1414'; x.textAlign = 'center';
-  x.save(); x.translate(128, 150); x.rotate(-0.08); x.fillText('SHE IS', 0, -20); x.fillText('WATCHING', 0, 30); x.restore();
-  x.beginPath(); x.arc(128, 262, 34, 0, 7); x.moveTo(108, 252); x.arc(112, 252, 4, 0, 7); x.moveTo(140, 252); x.arc(144, 252, 4, 0, 7); x.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.4), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.9 }));
-  m.rotation.x = -0.25; m.position.y = 0.2;
-  return m;
-}
-function makeKey() {
-  const g = new THREE.Group(), mat = std(0x8a5a2e, { metalness: 0.7, roughness: 0.45 });
-  // a U-shaped bow like Granny 1's padlock key (1.6.0: it was a full ring), closed by a short crossbar on the shaft
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.017, 8, 16, Math.PI), mat); bow.position.y = 0.2; g.add(bow);
-  for (const sx of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.035, 8), mat); leg.position.set(sx * 0.06, 0.183, 0); g.add(leg); }
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.024), mat); bar.position.y = 0.166; g.add(bar);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.17, 8), mat); shaft.position.y = 0.09; g.add(shaft);
-  for (const [y, w] of [[0.03, 0.06], [0.07, 0.045]]) { const t = new THREE.Mesh(new THREE.BoxGeometry(w, 0.022, 0.012), mat); t.position.set(w / 2, y, 0); g.add(t); }
-  return g;
-}
+// a real light bulb: clear glass, a glowing filament, the brass screw (tools/maps/props.py)
 function makeBulb() {
-  const g = new THREE.Group();
-  const glass = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0xffc860, emissiveIntensity: 1.6, roughness: 0.2 }));
-  glass.position.y = 0.17; glass.scale.y = 1.2; g.add(glass);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.07, 12), std(0x8c8c80, { metalness: 0.8, roughness: 0.35 })); cap.position.y = 0.05; g.add(cap);
-  return g;
+  const g = new THREE.Group(), gl = propGeo('bulb', 'glass'), fi = propGeo('bulb', 'bulb'), m = propMat('bulb'); if (!gl || !m) return null;
+  const glass = new THREE.Mesh(gl, new THREE.MeshPhysicalMaterial({ color: 0xfff6e6, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22, envMapIntensity: 2.2, side: THREE.DoubleSide, depthWrite: false }));
+  const base = new THREE.Mesh(fi, m.clone()); base.material.metalness = 1; base.material.emissive = new THREE.Color(0xffa040); base.material.emissiveIntensity = 0; g.add(base, glass);
+  const wire = new THREE.Mesh(new THREE.TorusKnotGeometry(0.0065, 0.0007, 60, 5, 2, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 3.2, 1.1), toneMapped: true })); wire.position.y = 0.045; g.add(wire); return g;
 }
 
 // a collectable, h metres tall (its own height by default), standing on y = 0. Null until its model has loaded.
@@ -75,14 +54,14 @@ export function makeCollectable(id, h) {
     const src = glbScene(C.glb); if (!src) return null;
     if (!protos[id]) {
       const o = src.clone(true);
-      if (C.tint) o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color = new THREE.Color(C.tint); m.material.metalness = 0.85; m.material.roughness = 0.3; } });
+      if (C.tint) o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); const t = m.material.map; m.material.map = null; m.material.color = new THREE.Color(0xd8a13c); m.material.metalness = 1; m.material.roughness = 0.34; m.material.envMapIntensity = 1.6; if (t) { m.material.bumpMap = t; m.material.bumpScale = 1.4; m.material.roughnessMap = null; } m.material.needsUpdate = true; } });
       if (C.glb === 'teddy') o.rotation.y = -Math.PI / 2;
       if (C.glb === 'phone_case') o.rotation.y = -Math.PI / 2; // (the file's cover faces -x)
       protos[id] = fit(o, 1);
     }
     const g = protos[id].clone(true); g.scale.setScalar(h); return g;
   }
-  const g = id === 'page' ? makePage() : id === 'key' ? makeKey() : makeBulb();
+  const g = makeBulb(); if (!g) return null;
   const w = fit(g, 1); w.scale.setScalar(h); return w;
 }
 
@@ -90,8 +69,8 @@ export function makeCollectable(id, h) {
 let glowTex = null;
 function glow(color) {
   if (!glowTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); glowTex = new THREE.CanvasTexture(c); }
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }));
-  s.scale.set(1.3, 1.3, 1); return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.16 }));
+  s.scale.set(0.7, 0.7, 1); return s;
 }
 
 // the desk: a table with panels down to the floor (they hide the killer's legs), a monitor with GTA VI on it, a

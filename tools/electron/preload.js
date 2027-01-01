@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('gdbdDisk', {
   backup: v => { if (typeof v === 'string' && /^GDBD1:/.test(v) && v.length < 4e6) ipcRenderer.send('gdbd-backup', v); },
   loadBackup: () => ipcRenderer.sendSync('gdbd-backup-load'),
   // 1.6.0: restart on the graphics card (leave Safe Graphics mode)
+  gfxLost: q => ipcRenderer.send('gdbd-gfxlost', String(q)),
   useGpu: () => ipcRenderer.send('gdbd-gpu'),
 });

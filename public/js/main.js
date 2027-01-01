@@ -202,15 +202,18 @@ function checkSoftware() {
   d.querySelector('[data-x]').onclick = () => d.remove();
   document.body.appendChild(d);
 }
+function stepDown() { const Q = ['high', 'medium', 'low'], i = Q.indexOf(settings.quality), n = (store.get('gfxlost', 0) || 0) + 1; store.set('gfxlost', n); if (n > 1 && i >= 0 && i < 2) { settings.quality = Q[i + 1]; saveSettings(); store.set('gfxlost', 0); } }
 function watchContext(canvas) {
   canvas.addEventListener('webglcontextlost', () => {
-    ctxLostAt = Date.now(); console.warn('graphics context lost');
+    ctxLostAt = Date.now(); console.warn('graphics context lost'); canvas.style.visibility = 'hidden'; document.documentElement.classList.add('gfx-lost');
+    try { window.gdbdDisk && window.gdbdDisk.gfxLost && window.gdbdDisk.gfxLost(settings.quality); } catch {}
     clearTimeout(ctxT);
-    ctxT = setTimeout(() => { if (ctxLostAt && renderer && renderer.domElement === canvas) { toast('The graphics driver reset. Reloading the game…', 5000); setTimeout(() => location.reload(), 1800); } }, 12000);
+    // (2.0.1: one step down before it starts again, so the same thing doesn't just happen twice)
+    ctxT = setTimeout(() => { if (ctxLostAt && renderer && renderer.domElement === canvas) { stepDown(); location.reload(); } }, 5000);
   });
   canvas.addEventListener('webglcontextrestored', () => {
     console.warn('graphics context restored after', Date.now() - ctxLostAt, 'ms');
-    ctxLostAt = 0; clearTimeout(ctxT);
+    ctxLostAt = 0; clearTimeout(ctxT); canvas.style.visibility = ''; document.documentElement.classList.remove('gfx-lost');
     if (!renderer || renderer.domElement !== canvas) return;
     refreshEnvs(renderer, [menu && menu.scene, session && session.game && session.game.scene]);
   });

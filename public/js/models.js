@@ -17,7 +17,7 @@ import { applySkinFx } from './skinfx.js';
 import { GFX, realistic, surface } from './gfx.js';
 import { photoMaterial } from './pbr.js';
 import { boards } from './scans.js';
-import { prop, propMat, propsReady } from './props.js';
+import { prop, propGeo, propMat, propsReady } from './props.js';
 
 // ---------- aura material ----------
 const auraMats = new Map();
@@ -25,7 +25,7 @@ const auraMats = new Map();
 // Each aura mesh gets two children (auraParts): a mask that writes the silhouette into the stencil buffer (drawn with the
 // opaque objects, so always first) and a faint fill inside it; the aura mesh itself is pushed out along its normals by a
 // fixed number of pixels and only drawn where the mask isn't: what's left is the rim. Seen through walls like before.
-export const AURA_W = 0.0038; // outline width, in NDC (about 1.4 px on a 720 px tall screen, 2.7 px at 1440p; 1.6.0: was twice that, too thick)
+export const AURA_W = 0.0016; // outline width, in NDC (about 1.4 px on a 720 px tall screen, 2.7 px at 1440p; 1.6.0: was twice that, too thick)
 export const OUTLINE_VS = `
   vec4 outlineClip(vec4 mv, vec3 viewN) {
     vec4 clip = projectionMatrix * mv;
@@ -36,7 +36,7 @@ export const OUTLINE_VS = `
     return clip;
   }`;
 export const OUTLINE_FS = `uniform vec3 color; uniform float opacity; uniform float time;
-  void main(){ gl_FragColor = vec4(color * (1.15 + 0.15 * sin(time * 3.0)), 0.95 * opacity); }`;
+  void main(){ gl_FragColor = vec4(color * (0.95 + 0.10 * sin(time * 2.0)), 0.55 * opacity); }`;
 export const STENCIL_OUT = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.GreaterStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp };
 export const AURA_T = { value: 0 }; // (shared clock for the pulse)
 export function auraMat(color) {
@@ -54,7 +54,7 @@ export function auraMat(color) {
 }
 const maskMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthTest: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp });
 const fillMats = new Map();
-const fillMat = color => { if (!fillMats.has(color)) fillMats.set(color, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.05, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.IncrementStencilOp })); return fillMats.get(color); };
+const fillMat = color => { if (!fillMats.has(color)) fillMats.set(color, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.012, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.IncrementStencilOp })); return fillMats.get(color); };
 // give an aura mesh its mask + fill children (once), and colour the fill like the outline. Children follow the aura's
 // visibility, so the rest of the game keeps switching auras on and off exactly as before.
 export function auraParts(a) {
@@ -1274,23 +1274,17 @@ export function makeHook() {
   const iron = mat(0x2e2a27, { metal: 0.75, rough: 0.5, map: 'metal' }), rust = mat(0x5a3020, { metal: 0.4, rough: 0.75, map: 'metal' });
   const wood = boards(DETAIL.lite, true, 0x8e8070);
   const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.scale.set(sx, sy, sz); me.castShadow = true; g.add(me); return me; };
-  // base: broken stones and a dark stain
-  add(G.cyl(0.85, 0.95, 0.12, 12), mat(0x3a3632, { map: 'stone' }), -0.25, 0.06, 0);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; add(new THREE.DodecahedronGeometry(0.12 + (i % 3) * 0.04), mat(0x4a4642, { map: 'rock' }), -0.25 + Math.cos(a) * 0.82, 0.1, Math.sin(a) * 0.82, i, i * 2, 0); }
-  const stain = add(new THREE.CircleGeometry(0.75, 20), mat(0x2a0404, { rough: 0.25 }), 0.05, 0.125, 0.02, -Math.PI / 2); stain.castShadow = false;
-  // the post, leaning slightly, bound with iron bands
-  const post = new THREE.Group(); post.position.set(-0.55, 0, 0); post.rotation.z = -0.04; g.add(post);
-  const pm = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = true; post.add(me); return me; };
-  pm(new THREE.BoxGeometry(0.16, 2.9, 0.16), wood, 0, 1.45, 0);
-  for (const y of [0.4, 1.3, 2.2]) pm(new THREE.BoxGeometry(0.19, 0.05, 0.19), iron, 0, y, 0);
-  pm(new THREE.BoxGeometry(0.75, 0.12, 0.12), wood, 0.32, 2.78, 0);              // arm
-  pm(new THREE.BoxGeometry(0.06, 0.5, 0.06), wood, 0.24, 2.5, 0, 0, 0, -0.75);    // brace
-  // chain from the arm's end down to the hook
-  for (let i = 0; i < 5; i++) add(G.tor(0.035, 0.01), rust, 0, 2.7 - i * 0.075, 0, 0, i % 2 ? Math.PI / 2 : 0, 0);
-  // the hook: an open curve ending in a point, with the point at HOOK_Y right over the centre
-  add(G.cyl(0.018, 0.018, 0.22, 6), iron, 0, 2.29, 0);
-  add(G.tor(0.12, 0.02, Math.PI * 1.35), iron, 0, 2.14, 0, 0, Math.PI / 2, Math.PI * 0.82);
-  add(G.cone(0.022, 0.12, 6), iron, 0, HOOK_Y + 0.05, 0.11, 0.35, 0, 0);
+  // 2.0.1: what somebody would really have put up in a yard: a split beam rammed into the earth, stones kicked in round it, a rusted bracket, a slaughterhouse hook
+  const rustM = propMat('drum') || rust, stoneM = propMat('boulder') || mat(0x4a4642, { map: 'rock' }), bg = propGeo('boulder');
+  for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + 0.4, q = 0.19 + (i * 37 % 5) * 0.022; if (bg) { const k = 0.085 + (i * 53 % 7) * 0.012; add(bg, stoneM, -0.57 + Math.cos(a) * q * 1.35, -0.02, Math.sin(a) * q * 1.35, 0, i * 2.3, 0, k, k * 1.25, k * 1.3); } else add(new THREE.DodecahedronGeometry(0.1), stoneM, -0.57 + Math.cos(a) * q, 0.05, Math.sin(a) * q, i, i * 2, 0); }
+  const post = new THREE.Group(); post.position.set(-0.57, 0, 0); post.rotation.z = -0.035; g.add(post);
+  const pm = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = me.receiveShadow = true; post.add(me); return me; };
+  const beam = (w, h, d, seed) => { const b = new THREE.BoxGeometry(w, h, d, 3, Math.ceil(h / 0.12), 3), P = b.attributes.position, U = b.attributes.uv, N = b.attributes.normal; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = Math.sin(y * 9 + seed) * 0.006 + Math.sin(y * 23 + x * 40 + seed * 2) * 0.004; U.setXY(i, (Math.abs(N.getX(i)) > 0.5 ? z : x) / 0.75 + seed, y / 0.75); P.setXYZ(i, x * (1 + n * 5) + n, y, z * (1 - n * 5) + n * 0.6); } b.computeVertexNormals(); return b; };
+  pm(beam(0.17, 3.05, 0.16, 1), wood, 0, 1.42, 0); pm(beam(0.13, 0.92, 0.13, 2), wood, 0.38, 2.79, 0, 0, 0, -Math.PI / 2); pm(beam(0.085, 0.72, 0.085, 3), wood, 0.25, 2.5, 0, 0, 0, -0.78);
+  for (const y of [0.55, 2.62]) pm(new THREE.BoxGeometry(0.2, 0.06, 0.19), rustM, 0, y, 0); for (const [x, y] of [[0.04, 2.79], [-0.03, 2.66], [0.72, 2.79]]) for (const z of [-0.085, 0.085]) pm(new THREE.CylinderGeometry(0.017, 0.02, 0.022, 6), rustM, x, y, z, Math.PI / 2);
+  pm(new THREE.BoxGeometry(0.07, 0.15, 0.155), rustM, 0.57, 2.79, 0);
+  for (let i = 0; i < 6; i++) add(new THREE.TorusGeometry(0.032, 0.0085, 6, 12), rustM, 0, 2.69 - i * 0.062, 0, 0, i % 2 ? Math.PI / 2 : 0, 0, 0.8, 1.25, 1);
+  { const K = [[0, 2.35, 0], [0, 2.24, 0], [0, 2.17, -0.02], [0, 2.08, -0.085], [0, 1.985, -0.07], [0, HOOK_Y - 0.03, 0.01], [0, HOOK_Y - 0.02, 0.085], [0, HOOK_Y + 0.05, 0.125], [0, HOOK_Y + 0.13, 0.13]].map(p => new THREE.Vector3(...p)), cv = new THREE.CatmullRomCurve3(K), tg = new THREE.TubeGeometry(cv, 40, 0.0175, 8, false), P = tg.attributes.position, c = new THREE.Vector3(); for (let i = 0; i <= 40; i++) { const k = i > 29 ? Math.max(0.04, 1 - (i - 29) / 11) : 1; cv.getPointAt(i / 40, c); for (let j = 0; j <= 8; j++) { const q = i * 9 + j; P.setXYZ(q, c.x + (P.getX(q) - c.x) * k, c.y + (P.getY(q) - c.y) * k, c.z + (P.getZ(q) - c.z) * k); } } tg.computeVertexNormals(); add(tg, rustM, 0, 0, 0); add(new THREE.TorusGeometry(0.03, 0.011, 6, 12), rustM, 0, 2.37, 0); }
   // glow under the hook while someone hangs from it
   const ringMat = new THREE.MeshStandardMaterial({ color: 0x220a04, emissive: 0xff3a10, emissiveIntensity: 0, roughness: 0.6, transparent: true, opacity: 0.85, depthWrite: false });
   const ring = add(new THREE.RingGeometry(0.5, 0.78, 32), ringMat, 0, 0.13, 0, -Math.PI / 2); ring.castShadow = false;

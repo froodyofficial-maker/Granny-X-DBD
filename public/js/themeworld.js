@@ -14,7 +14,7 @@ export const LOOK = {
     ground: [0x2e3a22, 0x3e4a28, 0x3a3020, 0x221c12, 0x3a3420, 0x1e2216], groundTex: 'ground2', ruins: true, trees: 'cypress', bushes: 1.2, bush: 0x26341c, grass: 1.25, grassTint: 0x8a9a50, lamp: 0xe8d070, groundFog: 0x7a9a70, groundFogK: 2.4, particles: 'fireflies' },
   carnival: { fog: 0x1c1220, density: 1.1, hemi: [0x7a5a7a, 0x2a1a14, 1.6], amb: 0x2e2434, moon: [0xf0d0e0, 2.4], sky: [0x070410, 0x1a0e22], moonDisc: 0xffe8f0, halo: 0xd890b0,
     ground: [0x4a3a28, 0x5a4630, 0x2a2828, 0x3a2c20, 0x5a4a30, 0x2a221a], groundTex: 'ground2', ruins: false, trees: 'dead', bushes: 0.35, bush: 0x3a3420, grass: 0.35, grassTint: 0x8a8050, lamp: 0xffd080, groundFog: 0x8a6a8a, groundFogK: 1.2 },
-  granny: { fog: 0x1c2a40, density: .92, hemi: [0x7c96c8, 0x3a3630, 6.2], amb: 0x3a4668, moon: [0xaec6f6, 4.2], sky: [0x04060c, 0x14203a], moonDisc: 0xeef2ff, halo: 0x8a9ab8,
+  granny: { fog: 0x0b1019, density: 1.0, hemi: [0x6a7ea6, 0x2a2622, 1.25], amb: 0x2a3348, moon: [0xa9c0ee, 2.1], sky: [0x020306, 0x0a101d], moonDisc: 0xeef2ff, halo: 0x8a9ab8,
     ground: [0x343c26, 0x4a5232, 0x4e3e2c, 0x30261a, 0x3e3222, 0x262418], groundTex: 'ground2', ruins: false, trees: 'dead', bushes: 0.5, bush: 0x262e1c, grass: 0.8, grassTint: 0x8a9060, lamp: 0xffa850, groundFog: 0x5a6470, groundFogK: 1.4 },
   // Granny's Old House: misty pine woods round the Granny 1 house
   granny1: { fog: 0x181c20, density: 1.2, hemi: [0x5a6472, 0x2a2218, 1.65], amb: 0x2a3038, moon: [0xc4d0e6, 2.5], sky: [0x030407, 0x0c1118], moonDisc: 0xeef2ff, halo: 0x8a9ab8,

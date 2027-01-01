@@ -34,7 +34,7 @@ export function installMist() {
     float fMist = clamp(fAvg, 0.0, 1.0) * max(0.0, vFogDepth - 3.0) * 0.95 * fogDensity * (1.0 - 0.85 * min(fIn, 1.0));
     float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth - fMist );`)
     .replace(b, `float fMoon = max(dot(normalize(vFogW - cameraPosition), vec3(${MOON.join(', ')})), 0.0);
-    gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * (1.0 + 1.3 * pow(fMoon, 3.0)) + vec3(.045, .062, .1) * pow(fMoon, 9.0), fogFactor );`);
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * (1.0 + 1.3 * pow(fMoon, 3.0)) + vec3(.016, .023, .038) * pow(fMoon, 9.0), fogFactor );`);
 }
 
 // ---------- what is where: stone path, mud, shade close to walls, how thick the grass is ----------
@@ -178,7 +178,7 @@ function woodMat(n, asp, lite) {
       vec3 wp = o + rt * position.x * sz * fl + vec3(0., position.y * sz, 0.); vec3 mo = vec3(${MOON.join(', ')}); float a = dot(mo, rt) * fl; vL = vec4(max(a, 0.), max(-a, 0.), max(dot(mo, to), 0.), max(-dot(mo, to), 0.));
       vec4 mvPosition = viewMatrix * vec4(wp, 1.); gl_Position = projectionMatrix * mvPosition;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tL; varying vec4 vL;').replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
-      vec3 L3 = texture2D(tL, vMapUv).rgb; float li = dot(L3, vL.xyz) + vL.w * .12 * (L3.r + L3.g); diffuseColor.rgb *= vec3(.050, .068, .108) * ${lite ? '1.5' : '1.15'} + vec3(.62, .80, 1.15) * li * ${lite ? '.75' : '.85'};`);
+      vec3 L3 = texture2D(tL, vMapUv).rgb; float li = dot(L3, vL.xyz) + vL.w * .12 * (L3.r + L3.g); diffuseColor.rgb *= vec3(.016, .022, .036) * ${lite ? '1.5' : '1.0'} + vec3(.50, .62, .86) * li * ${lite ? '.34' : '.36'};`);
   };
   m.customProgramCacheKey = () => 'wood' + lite; return m;
 }
@@ -218,6 +218,6 @@ export function dressing(W, groups, M, R, lite) {
     for (const e of [-1, 1]) D.push({ geo: boxGeo(.13, 2.25, .13, 1.6), matrix: m4(x + e * .92, 1.12, z, 0, .1, e * .012), color: C(.75) }); D.push({ geo: boxGeo(2.1, .11, .11, 1.6), matrix: m4(x, 1.72, z), color: C(.7) }); for (const e of [-1, 1]) for (let i = 0; i < 6; i++) if (!(e > 0 && i === 2)) D.push({ geo: boxGeo(.39, .03, .95, 1.6), matrix: m4(x - 1.02 + i * .41, 2.28 - .1, z + e * .36, e * .72, 0, (R() - .5) * .03), color: C(.62 + R() * .3) });
     const hole = new THREE.Mesh(new THREE.CircleGeometry(.72, 20), new THREE.MeshBasicMaterial({ color: 0x020304 })); hole.rotation.x = -Math.PI / 2; hole.position.set(x, .5, z); W.scene.add(hole); const rope = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, .8, 5), new THREE.MeshLambertMaterial({ color: 0x5a4c38 })); rope.position.set(x + .1, 1.33, z); W.scene.add(rope); }
   if (!propsReady()) return; const put = (n, x, y, z, ry, s) => { const g = prop(n); if (!g) return; g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(s); W.scene.add(g); return g; };
-  if (M.well) put('bucket', M.well.x + .1, .8, M.well.z, .5, 1); if (M.statue) put('statue', M.statue.x - .25, 0, M.statue.z + .3, .6, 1.15); if (M.rocker) put('rocker', M.rocker.x, .12, M.rocker.z, 2.2, 1);
+  if (M.well) put('bucket', M.well.x + .1, .8, M.well.z, .5, 1); if (M.rocker) put('rocker', M.rocker.x, .12, M.rocker.z, 2.2, 1);
   for (const [x, z, s, r] of [[-28.6, 20.2, 1.1, .4], [-20.2, 28.9, 1.3, 2], [29.4, -20.6, 1.4, 4], [-27.6, -22.6, 1.5, 1]]) put('boulder', x, -.12, z, r, s * .8);
 }
