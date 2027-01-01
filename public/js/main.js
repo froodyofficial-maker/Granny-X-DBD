@@ -1274,7 +1274,7 @@ function botSurvivor(i, used) {
   const pool = BOT_NAMES.filter(n => !used.names.includes(n));
   const nm = pool[Math.floor(Math.random() * pool.length)] || 'Bot ' + i;
   used.names.push(nm);
-  const sk = SKINS[char].slice(1).filter(k => !k.secret && !k.pass); const skin = Math.random() < 0.5 || !sk.length ? 'default' : sk[Math.floor(Math.random() * sk.length)].id; // (never a secret outfit)
+  const sk = SKINS[char].slice(1).filter(k => !k.secret && !k.pass && PLAIN(k)); const skin = Math.random() < 0.5 || !sk.length ? 'default' : sk[Math.floor(Math.random() * sk.length)].id; // (never a secret outfit)
   // bots bring an add-on or two now and then (1.4.3)
   const ak = Object.keys(ADDONS).filter(k => ADDONS[k].item === 'flashlight'), addons = Math.random() < 0.5 ? [ak[Math.floor(Math.random() * ak.length)]] : [];
   return { id: 'bot' + i, name: nm + ' (bot)', role: 'survivor', char, skin, perks: randomPerks(SURV_PERKS, PERK_SLOTS, char), item, pet: '', bot: true, addons, kid: Math.random() < 0.2 ? 'crow' : '' }; // (1.6.0: one in five brings a Tamed Crow)
@@ -1284,12 +1284,13 @@ function botKiller(char, n = 0, avoid = []) {
   const c = PLAY_K.includes(char) ? char : (pool.length ? pool : PLAY_K)[Math.floor(Math.random() * (pool.length || PLAY_K.length))];
   // a killer you picked keeps their usual look; random bots may wear an outfit, but never a god-tier one
   // (Grandpa is a whole different character)
-  const picked = char && char !== 'random' && c === char, outfits = SKINS[c].slice(1).filter(k => !k.god && !k.secret);
+  const picked = char && char !== 'random' && c === char, outfits = SKINS[c].slice(1).filter(k => !k.god && !k.secret && PLAIN(k));
   const skin = picked || !outfits.length || Math.random() < 0.5 ? 'default' : outfits[Math.floor(Math.random() * outfits.length)].id;
   if (window.__killerSkin) return { id: 'botk' + (n || ''), name: KILLERS[c].name, role: 'killer', char: c, skin: window.__killerSkin, perks: randomPerks(KILLER_PERKS), bot: true }; // trailer capture
   return { id: 'botk' + (n || ''), name: KILLERS[c].name, role: 'killer', char: c, skin, perks: randomPerks(KILLER_PERKS, PERK_SLOTS, c), bot: true, kid: Math.random() < 0.35 ? 'child' : '' };
 }
 // ---------- Testing Area: everything unlocked, nothing earned ----------
+function PLAIN(k) { return !k.glow && !(k.fx || []).some(f => /^(ghost|halo|embers|tint|moss|metal)$/.test([].concat(f)[0])); } // (bots: nothing that glows in the dark)
 const testCfg = { role: 'survivor', char: { survivor: 'mara', killer: 'granny' }, skin: {}, item: 'flashlight', reach: {}, perks: { survivor: [], killer: [] }, opp: 'random', surv: 4, map: 'granny', gm: 'classic', bots: 'normal', diff: 'normal' };
 function renderTest() {
   const T = testCfg, role = T.role, defs = role === 'killer' ? KILLERS : SURVIVORS, pool = role === 'killer' ? KILLER_PERKS : SURV_PERKS;
