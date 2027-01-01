@@ -2,7 +2,7 @@
 // bear trap model), letterboxed, with captions, sound and a title card. Skippable at any time.
 import * as THREE from 'three';
 import { loadGranny, makeGrannyGlb, animateGranny, loadSpiderMom, makeSpiderMom } from './grannyGlb.js';
-import { loadScene, cloneScene } from './sceneGlb.js';
+import { loadHouse, makeHouse } from './house.js';
 import { sound } from './audio.js';
 import { cloneStatic, loadStatic } from './glbModels.js';
 
@@ -49,7 +49,7 @@ function stop() {
 async function play(T, done) {
   const loadingEl = document.createElement('div'); loadingEl.className = 'tr-text show'; loadingEl.textContent = '…';
   T.appendChild(loadingEl);
-  const ok = await Promise.race([Promise.all([loadGranny(), loadSpiderMom(), loadScene('granny_map'), loadStatic('beartrap').then(() => true)]).then(a => a.every(Boolean)), new Promise(r => setTimeout(() => r(false), 20000))]);
+  const ok = await Promise.race([Promise.all([loadGranny(), loadSpiderMom(), loadHouse('granny_house', false), loadStatic('beartrap').then(() => true)]).then(a => a.every(Boolean)), new Promise(r => setTimeout(() => r(false), 20000))]);
   if (!ok) { done(); return; }
   T.innerHTML = '';
   const r = new THREE.WebGLRenderer({ antialias: true });
@@ -73,7 +73,7 @@ async function play(T, done) {
   sc.add(new THREE.HemisphereLight(0x52607a, 0x120a06, 0.85));
   const moon = new THREE.DirectionalLight(0xb8c8f0, 2.2); moon.position.set(-14, 26, 22); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
   Object.assign(moon.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 }); sc.add(moon);
-  sc.add(cloneScene('granny_map', false));
+  sc.add(makeHouse('granny_house', false));
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshStandardMaterial({ color: 0x1a1e14, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; sc.add(ground);
   for (const [x, y, z, c, i] of [[1, 3, 15, 0xffa850, 25], [-6, 2.5, 8, 0xff9a40, 10], [6, 2.5, 4, 0xffa850, 10]]) { const l = new THREE.PointLight(c, i, 16, 1.5); l.position.set(x, y, z); sc.add(l); }
   const G = makeGrannyGlb({}); sc.add(G.root); G.root.traverse(o => { if (o.isMesh) o.castShadow = true; });

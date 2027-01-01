@@ -1,5 +1,6 @@
 // Client runtime: rendering, input, camera, HUD, audio. Works the same for host and remote clients.
 import { prop, propsReady } from './props.js';
+import { updateYard } from './yard.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -836,7 +837,7 @@ export class Game {
     this.updateLanterns(dt, S, me);
     this.updateGore(dt, S, me);
     this.updateDark(dt, S, me);
-    updateWorld(this.W, this.M, S, this.t, dt, this.camFocus || me);
+    updateWorld(this.W, this.M, S, this.t, dt, this.camFocus || me); if (this.W.yard) updateYard(this.W, S, this.t, this.camFocus || me, this.camera.position);
     this.snowRoof(dt);
     this.updateCamera(dt, S, me);
     if (window.__cine) window.__cine(this, S, dt); // film camera (trailer capture)

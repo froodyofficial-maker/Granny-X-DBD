@@ -9,7 +9,7 @@ import { CUP } from './cup.js';
 import * as THREE from 'three';
 import { loadGranny, loadGrandpa, loadSlendrina, loadAngeline, loadNosferatu, loadSpiderMom, grannyReady, grandpaReady, slendrinaReady, angelineReady, nosferatuReady, fatherReady } from './grannyGlb.js';
 import { PLAY_K } from './config.js';
-import { loadScene, cloneScene, sceneReady } from './sceneGlb.js';
+import { loadHouse, houseReady, makeHouse } from './house.js';
 import { makeKiller, animate } from './models.js';
 import { KILLERS } from './config.js';
 
@@ -116,9 +116,9 @@ function build() {
 
 // the set needs the house; each killer joins the reel once their model has loaded
 function dress() {
-  if (!L.set && sceneReady('granny_map')) {
+  if (!L.set && houseReady('granny_house')) {
     L.set = true;
-    const house = cloneScene('granny_map', lite); if (house) L.sc.add(house);
+    const house = makeHouse('granny_house', lite); if (house) L.sc.add(house);
     $('ls-3d').classList.add('in'); shownAt = Date.now();
   }
   for (const k of REEL) if (!L.rigs[k.id] && k.ready()) {
@@ -245,7 +245,7 @@ export function showLoading(on, msg, isLite, rendererOf) {
   tip(); clearInterval(tipT); tipT = setInterval(tip, 6000);
   lite = !!isLite;
   if (gta) { shownAt ||= Date.now(); return; } // (the GTA-style screen covers everything: no 3D reel under it)
-  try { if (!L) { L = build(); loadScene('granny_map'); loadGranny(); loadGrandpa(); loadSlendrina(); loadAngeline(); loadNosferatu(); loadSpiderMom(); } } catch (e) { console.warn('loading scene unavailable', e); return; }
+  try { if (!L) { L = build(); loadHouse('granny_house', lite); loadGranny(); loadGrandpa(); loadSlendrina(); loadAngeline(); loadNosferatu(); loadSpiderMom(); } } catch (e) { console.warn('loading scene unavailable', e); return; }
   L.last = performance.now();
   if (!L.raf) L.raf = requestAnimationFrame(frame);
 }

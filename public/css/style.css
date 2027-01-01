@@ -1766,3 +1766,6 @@ input[type=range]::-webkit-slider-runnable-track { height: 2px; background: line
 #store .st-top *, #store b, #store h3, .lo-name, #lo-body h3, .cs-detail .nm, .cs-name, .cs-head *, .kid-row b { text-transform: uppercase; letter-spacing: .05em; font-weight: 300; } .season-card { top: clamp(60px, 11.5vh, 124px) !important; } .cup-card { top: clamp(146px, 25vh, 268px) !important; }
 #p-play > .actions { padding-top: 46px; margin-top: 0; background: linear-gradient(0deg, rgba(4,6,12,.98) 62%, rgba(4,6,12,0)); pointer-events: none; } #p-play > .actions > * { pointer-events: auto; } #p-play { padding-bottom: 8px; }
 @media (max-height: 620px) { .cup-card { display: none !important; } }
+
+/* 2.0: one map for now, so nothing to choose */
+.one-map { display: none !important; }

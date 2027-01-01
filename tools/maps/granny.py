@@ -27,9 +27,9 @@ R_ = {
  'Skorsten': [(0, 1, 0, 1, 'brick')], 'PlankaWalk': [(0, 1, 0, 1, 'beam')], 'PlankaWalk_NoLightmap': [(0, 1, 0, 1, 'beam')], 'WoodPlanksFloors0029_18_S': [(0, 1, 0, 1, 'beam')],
  'Window_Stupranna': [(.40, .79, .245, .39, 'pale'), (.40, .79, 0, .245, 'beam'), (.79, 1, 0, 1, 'rust'), (0, .79, .255, 1, '*glass')],
  'Gate_Bro': [(0, .46, 0, .46, 'rust'), (.46, 1, 0, .46, 'boards'), (0, 1, .46, 1, 'yard')], 'Gate_Bro_1': [(0, .46, 0, .46, 'rust'), (.46, 1, 0, .46, 'boards'), (0, 1, .46, 1, 'yard')],
- 'Ground_Mur': [(.73, 1, .25, 1, 'yard'), (0, .73, .25, 1, None), (0, 1, 0, .25, 'stone')],
+ 'Ground_Mur': [(0, 1, 0, 1, None)],
 }
-DROP = {'TexturesCom_MetalBare0095_S', 'CamPicGateClosed', 'TexturesCom_MetalBare0154_2_S'}
+DROP = {'Trees', 'TexturesCom_MetalBare0095_S', 'CamPicGateClosed', 'TexturesCom_MetalBare0154_2_S'}
 DULL = {'Mattor': (.62, .7), 'Kitchen': (.55, 1.9), 'Furniture1': (.6, .6), 'TV_room': (.6, .6), 'Old_Car': (.7, .85), 'Drawer': (.6, .62), 'GrannyFurnitures': (.6, .62), 'Hurts': (.55, .55), 'Generator': (.55, .6)}
 def glb():
     b = open(SRC, 'rb').read(); l = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + l]); bo = 28 + l
@@ -106,6 +106,10 @@ if MODE == 'bake':
     for k in [k[2:] for k in D.files if k.startswith('p_') and k != 'p_*Trees']:
         p = D['p_' + k]; P.append(np.stack([p[..., 0], -p[..., 2], p[..., 1]], 2)); L.append(D['l_' + k]); MI.append(np.full(len(p), len(M))); M.append(mat(k, albedo(k), ((.42, .60, 1.0), .35) if k in ('*glass', '*TornWindows') else None))
     P, L, MI = np.concatenate(P), np.concatenate(L), np.concatenate(MI); me = bpy.data.meshes.new('house'); me.from_pydata(P.reshape(-1, 3).tolist(), [], np.arange(len(P) * 3).reshape(-1, 3).tolist()); me.uv_layers.new(name='L').data.foreach_set('uv', L.reshape(-1).astype(np.float32)); [me.materials.append(m) for m in M]; me.polygons.foreach_set('material_index', MI.astype(np.int32)); o = bpy.data.objects.new('house', me); bpy.context.collection.objects.link(o)
+    # the yard's wall (drawn by yard.js) keeps the low moon off the ground floor
+    YW = [(-30.2, -21.4), (-21.1, -30), (23.9, -29.8), (30.7, -23), (30.7, 20.4), (20.3, 30.5), (-21.2, 30.4), (-30.2, 21.4)]; wv, wf = [], []
+    for (ax, az), (bx, bz) in zip(YW, YW[1:] + YW[:1]): i = len(wv); wv += [(ax, -az, 0), (bx, -bz, 0), (bx, -bz, 3), (ax, -az, 3)]; wf.append((i, i + 1, i + 2, i + 3))
+    wm = bpy.data.meshes.new('yw'); wm.from_pydata(wv, [], wf); wm.materials.append(mat('yw', (.12, .09, .08))); bpy.context.collection.objects.link(bpy.data.objects.new('yw', wm))
     bpy.ops.mesh.primitive_plane_add(size=90, location=(0, 0, -.03)); g = bpy.context.object; g.data.materials.append(mat('g', (.07, .062, .05)))
     w = bpy.data.worlds.new('W'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.20, .31, .56, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .17
     lamps = []

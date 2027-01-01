@@ -3,7 +3,7 @@ import bpy, bmesh, os, io, json, struct, numpy as np
 from PIL import Image
 PH = os.environ['PH']; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/models/props.bin')
 #       model                    triangles picture  colour (gain, saturation)
-L = {'chest': ('treasure_chest', 3200, 512, 1.15, .8), 'generator': ('portable_generator', 4200, 768, .85, .55), 'lamp': ('street_lamp_01', 1700, 512, 1.5, .8), 'walllamp': ('street_lamp_02', 1300, 384, 1.5, .8), 'crate': ('old_military_crate', 1100, 512, 1.1, .75), 'crate2': ('wooden_crate_02', 700, 384, 1.1, .75), 'barrel': ('wine_barrel_01', 1100, 512, 1.1, .75), 'drum': ('barrel_03', 700, 384, 1.1, .7), 'tyre': ('old_tyre', 700, 256, 1.3, .6), 'boulder': ('namaqualand_boulder_02', 1000, 512, .8, .35), 'stump': ('tree_stump_01', 1300, 512, 1.05, .6), 'trunk': ('dead_tree_trunk', 1300, 512, 1.05, .5), 'lantern': ('wooden_lantern_01', 900, 256, 1.2, .8)}
+L = {'chest': ('treasure_chest', 3200, 512, .8, .6), 'generator': ('portable_generator', 4200, 768, .85, .55), 'lamp': ('street_lamp_01', 1700, 512, 1.5, .8), 'walllamp': ('street_lamp_02', 1300, 384, 1.5, .8), 'crate': ('old_military_crate', 1100, 512, 1.1, .75), 'crate2': ('wooden_crate_02', 700, 384, 1.1, .75), 'barrel': ('wine_barrel_01', 1100, 512, 1.1, .75), 'drum': ('barrel_03', 700, 384, 1.1, .7), 'tyre': ('old_tyre', 700, 256, 1.3, .6), 'boulder': ('namaqualand_boulder_02', 1000, 512, .8, .35), 'stump': ('tree_stump_01', 1300, 512, 1.05, .6), 'trunk': ('dead_tree_trunk', 1300, 512, 1.05, .5), 'statue': ('gothic_statue', 2600, 512, .62, .4), 'rocker': ('Rockingchair_01', 1100, 384, .8, .6), 'bucket': ('wooden_bucket_01', 500, 256, .9, .6), 'lantern': ('wooden_lantern_01', 900, 256, 1.2, .8)}
 parts, blob, img = [], io.BytesIO(), {}
 def put(b): o = blob.tell(); blob.write(b); blob.write(b'\0' * (-len(b) % 4)); return [o, len(b)]
 for name, (src, tris, px, gain, sat) in L.items():
@@ -22,7 +22,7 @@ for name, (src, tris, px, gain, sat) in L.items():
         parts.append(dict(n=name, k=kind, c=len(V), t=len(I) // 3, lo=[round(float(v), 3) for v in V[:, :3].min(0)], hi=[round(float(v), 3) for v in V[:, :3].max(0)], v=put(V.astype('<f4').tobytes()), i=put(I.astype('<u2').tobytes()))); print(name, kind, len(V), len(I) // 3, parts[-1]['lo'], parts[-1]['hi'])
     T = f'{PH}/m/{src}/textures/{src}_'
     a = np.asarray(Image.open(T + 'diff_1k.jpg').convert('RGB').resize((px, px), Image.LANCZOS), float) / 255; g = a.mean(2, keepdims=True); a = np.clip((g + (a - g) * sat) * gain, 0, 1)
-    if name in ('generator', 'drum', 'lamp', 'walllamp'): # years outside: rust and dirt worked in, unevenly
+    if name in ('generator', 'drum', 'lamp', 'walllamp', 'chest'): # years outside: rust and dirt worked in, unevenly
         r = np.asarray(Image.open(f'{PH}/t/rusty_metal_02/diff.jpg').convert('RGB').resize((px, px), Image.LANCZOS), float) / 255; w = np.clip((r.mean(2, keepdims=True) - .18) * 2.4, .12, .8) * (.85 if name == 'generator' else .6); a = (a * (1 - w) + r * .8 * w) * (.55 + .6 * np.clip(g * 1.6, 0, 1))
     for suf, im, q in (('', Image.fromarray((a * 255).astype('uint8')), 80), ('_n', Image.open(T + 'nor_gl_1k.jpg').convert('RGB').resize((px, px), Image.LANCZOS), 82), ('_a', Image.open(T + 'arm_1k.jpg').convert('RGB').resize((px // 2, px // 2), Image.LANCZOS), 78)):
         b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6); img[name + suf] = put(b.getvalue())

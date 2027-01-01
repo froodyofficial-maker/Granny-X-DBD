@@ -9,11 +9,9 @@ import { GRANNY_FLOOR_SUPPORT } from './grannyfloors.js';
 import { floorUnder, CELL as NAV_CELL } from './map.js';
 
 export const GRANNY_HALF = 31.6;
-// the house's footprint (no grass or lamp posts inside), the shed's too
-export const GRANNY_INDOORS = [
-  { x0: -12.4, x1: 14, z0: -12, z1: 16.8 },
-  { x0: -17.6, x1: -13, z0: -21, z1: -14.6 },
-];
+// the house as it stands: its rooms and the porch, and the shed (2.0: it used to be one big rectangle, so the front garden counted as indoors:
+// wooden footsteps and a room's echo on the grass)
+export const GRANNY_INDOORS = [{ x0: -12.1, x1: -1.8, z0: -11.8, z1: -2.7 }, { x0: -10.6, x1: -1.8, z0: -2.8, z1: 16.5 }, { x0: -2, x1: 8.1, z0: -10.5, z1: 6.9 }, { x0: 5.4, x1: 13.8, z0: -10.5, z1: -2.7 }, { x0: -17.6, x1: -13, z0: -20.3, z1: -14.8 }];
 const indoors = (x, z) => GRANNY_INDOORS.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 
 export function buildGrannyHouse(seed) {
@@ -87,6 +85,12 @@ export function buildGrannyHouse(seed) {
     [-22, 14, 0, C => { C.seg(-3, 0, 3, 0, S, 2.2); C.barricade(4.1, 0, 'z', 0.85); C.seg(5.2, 0, 7, 0, S, 2.2); }],
   ];
   for (const [x, z, rot, fn] of loops) fn(makeCtx(M, R, x, z, rot));
+
+  // ---------- what stands in the garden (2.0; drawn by yard.js): bare trees, her graves, the well, a stone angel, a rocking chair on the porch ----------
+  const post = (x, z, r, h, kind, o = {}) => { const c = { x, z, r, h, kind, nocast: true, ...o }; M.circles.push(c); return c; };
+  M.yardTrees = [[-17, -25.3], [27.2, -6.5], [-26.6, -13.5], [-14.5, 26.6], [10.4, 21.6]].map(([x, z], i) => { const s = 0.58 + R() * 0.16; post(x, z, 0.95 * s, 6, 'ytree', { nocast: false }); return { x, z, s, rot: i * 1.9 + R() * 2 }; });
+  M.graves = [[-26.4, 18.9], [-24.5, 18.7], [-22.5, 19], [-25.2, 21.6], [-23.2, 21.9], [-21.2, 21.8], [-22.3, 24.7], [-20.1, 24.9]].map(([x, z], i) => { M.boxes.push({ x, z, hx: 0.36, hz: 0.14, h: 1, kind: 'grave', style: 'stone', nocast: true }); return { x, z, k: i % 4 === 2 ? 'cross' : 'slab', r: R() }; });
+  M.well = post(12, 0.6, 1.02, 1, 'well'); M.statue = post(0.5, 17, 0.5, 2, 'statue'); M.rocker = post(6.9, 5.7, 0.42, 1, 'rocker');
 
   // ---------- generators and hooks ----------
   // Each one needs open ground around it (so it never plugs a doorway or a gap between walls), and is

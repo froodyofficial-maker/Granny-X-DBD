@@ -9,6 +9,7 @@ import { buildCity } from './cityworld.js';
 import { rng, barBox } from './map.js';
 import { tex } from './textures.js';
 import { makeHouse } from './house.js';
+import * as yard from './yard.js';
 import { bothLit, scan, scanGround, boards } from './scans.js';
 import { prop, propGeo, propMat, propsReady } from './props.js';
 import { woodWall, brickWall, stoneWall } from './walls.js';
@@ -85,6 +86,7 @@ export function buildWorld(M, quality = 'medium') {
   setDetail(quality);
   const lite = quality === 'potato' || quality === 'low';
   const R = rng(M.seed * 7 + 3);
+  const YARD = M.map === 'granny' && !LK.winter; if (M.map === 'granny') yard.installMist();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(FOG_COLOR);
   scene.fog = new THREE.FogExp2(FOG_COLOR, q.density * LK.density);
@@ -199,8 +201,9 @@ export function buildWorld(M, quality = 'medium') {
   ground.receiveShadow = true;
   scene.add(ground);
   // realistic look: real scanned forest floor / mud / snow with trails worn into it
-  if (!lite && realistic()) photoGround(ground, LK.winter ? 'snow' : LOOK[M.map] ? M.map : 'woods', LK.snowcaps ? 0.5 : 0.62, M.map === 'marsh' || (M.map === 'granny' && !LK.winter) ? 0.8 : 0.25);
+  if (!lite && realistic() && !YARD) photoGround(ground, LK.winter ? 'snow' : LOOK[M.map] ? M.map : 'woods', LK.snowcaps ? 0.5 : 0.62, M.map === 'marsh' || (M.map === 'granny' && !LK.winter) ? 0.8 : 0.25);
   W.ground = ground;
+  if (YARD) { scene.remove(ground); gGeo.dispose(); W.plan = yard.plan(M, paths, lite); scene.add(W.ground = yard.ground(W.plan, lite)); }
   W.paths = paths;
 
   // ---------- static boxes: merged per material, weathered with moss & grime at the base ----------
@@ -208,6 +211,7 @@ export function buildWorld(M, quality = 'medium') {
   const styleMat = {
     brick: () => mat(0xc0aca4, { map: 'brick', rough: 0.95, uvm: 1.6, tint: 0 }), wood: () => mat(0xb09a80, { map: 'wood', photo: !lite && M.map !== 'city' && M.map !== 'xmas' ? false : undefined, rough: 0.95, tint: 0 }),
     stone: () => mat(0xb4b0a6, { map: 'stone', rough: 0.95, uvm: 1.15, tint: 0 }), metal: () => mat(0x8a8a88, { map: 'metal', metal: 0.4, rough: 0.6, tint: 0 }),
+    mound: () => lite ? new THREE.MeshLambertMaterial({ map: scan('y_mud'), color: 0xa89c8c }) : new THREE.MeshStandardMaterial({ map: scan('y_mud'), normalMap: scan('y_mud_n', 1, true), color: 0x9a8e80, roughness: 1 }),
     hay: () => mat(0xc0a060, { map: 'hay', rough: 1 }), dark: () => mat(0x7a6a5a, { map: 'wood', photo: 'dark', rough: 1, tint: 0.15 }),
     boards: () => mat(0xa8a898, { map: 'boards', photo: !lite && M.map !== 'city' && M.map !== 'xmas' ? false : undefined, rough: 0.95, tint: 0 }), rail: () => mat(0x6a5a48, { map: 'wood', rough: 0.95, tint: 0.3 }), hull: () => mat(0x6a5440, { map: 'boards', rough: 0.9, tint: 0.3 }),
     canvas: () => mat(0xffffff, { map: 'canvas', rough: 0.95 }), booth: () => mat(0x5a8a8a, { map: 'wood', rough: 0.85, tint: 0.65 }), fence: () => mat(0x8a8a88, { map: 'metal', photo: 'paint', metal: 0.5, rough: 0.5, tint: 0.15 }),
@@ -222,9 +226,10 @@ export function buildWorld(M, quality = 'medium') {
     if (h <= 0.01) return;
     (groups[key] ||= []).push({ geo: boxGeo(hx * 2, h, hz * 2, tile), matrix: new THREE.Matrix4().makeTranslation(b.x, y0 + h / 2, b.z) });
   };
+  if (M.map === 'granny') { yard.outerWall(groups, M, R, lite); if (YARD) { yard.dressing(W, groups, M, R, lite); yard.trees(W, M, R, lite); } }
   const tileOf = st => st === 'stone' ? 1.15 : st === 'brick' ? 1.6 : 2;
   for (const b of M.boxes) {
-    if (b.kind === 'gen' || b.kind === 'switch' || b.kind === 'logpile' || b.kind === 'mesh' || b.kind === 'bldg' || b.kind === 'hide' || b.kind === 'furn' || b.style === 'picket') continue; // ('furn', 'picket': xmasworld.js) // (city buildings and hiding spots: cityworld.js) // ('mesh': drawn by the map's own model)
+    if (b.kind === 'gen' || b.kind === 'switch' || b.kind === 'logpile' || b.kind === 'mesh' || b.kind === 'bldg' || b.kind === 'hide' || b.kind === 'furn' || b.kind === 'grave' || b.style === 'picket') continue; // ('furn', 'picket': xmasworld.js) // (city buildings and hiding spots: cityworld.js) // ('mesh': drawn by the map's own model)
     if (b.kind === 'log') {
       const along = b.hx > b.hz;
       const geo = new THREE.CylinderGeometry(0.45, 0.5, (along ? b.hx : b.hz) * 2, 10);
@@ -287,7 +292,7 @@ export function buildWorld(M, quality = 'medium') {
   const ft = tex('foliage');
   const needleM = lite ? new THREE.MeshLambertMaterial({ vertexColors: true, map: ft.map }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: ft.map, normalMap: ft.normalMap });
   const trees = [...M.trees.map(t => ({ ...t, inner: true }))];
-  for (let i = 0; i < (M.forest || M.city ? 0 : q.outer); i++) { // (the forest draws its own; the city has a skyline)
+  for (let i = 0; i < (M.forest || M.city || YARD ? 0 : q.outer); i++) { // (the forest draws its own; the city has a skyline)
     if (M.map === 'xmas' && i > q.outer * 0.35) break; // (Mistletoe Lane: houses beyond the fence, a few pines far back)
     const side = R.int(0, 3), along = R.range(-HF - 30, HF + 30), out = M.map === 'xmas' ? HF + 24 + R() * 18 : HF + 2.5 + Math.pow(R(), 0.7) * 32;
     const x = side === 0 ? along : side === 1 ? along : side === 2 ? out : -out;
@@ -354,7 +359,7 @@ export function buildWorld(M, quality = 'medium') {
     return out;
   };
   const nBush = Math.round((quality === 'potato' ? 0 : quality === 'low' ? 60 : quality === 'medium' ? 160 : 260) * LK.bushes);
-  if (nBush) {
+  if (nBush && !YARD) {
     const list = scatter(nBush, 0.9), outer = scatter(Math.floor(nBush * 0.6), 0, false);
     if (!LK.winter && LK.trees !== 'snowpine') { // (2.0: scanned shrubs, three crossed cards each)
       const pg = new THREE.PlaneGeometry(1.9, 1.9); pg.translate(0, .93, 0); const bg = mergeGeos([0, 1.05, 2.1].map(a => ({ geo: pg, matrix: new THREE.Matrix4().makeRotationY(a) }))), bn = bg.attributes.normal; for (let i = 0; i < bn.count; i++) bn.setXYZ(i, 0, .92, .38);
@@ -375,7 +380,8 @@ export function buildWorld(M, quality = 'medium') {
   }
 
   // ---------- grass ----------
-  if (q.grass && LK.grass > 0) {
+  if (YARD) yard.grass(W, M, W.plan, R, q, quality);
+  else if (q.grass && LK.grass > 0) {
     const gq = [];
     const real = !lite && realistic();
     // (2.0: dead grass from a scan, both on phones and computers)

@@ -196,4 +196,6 @@ export const MAP_NAMES = { granny: "Granny's House", granny1: "Granny's Old Hous
 // Infection maps: twice the area of a regular map (7x7 cells instead of 5x5), built for a dozen
 // players: more generators, long sight lines broken up by loops, and spawns spread around the edges.
 export const BIG_MAPS = {};
-export const REGULAR_MAPS = ['granny', 'granny1', 'forest', 'xmas'];
+// 2.0: only Granny's House is in the game for now (the owner's choice). The other maps' code and files are still here: put their ids
+// back in this list (and in tools/build.mjs: extraGlb, mapImgs) to bring one back.
+export const REGULAR_MAPS = ['granny'];

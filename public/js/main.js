@@ -246,7 +246,7 @@ function startBG() {
 }
 // Granny x DBD only needs Granny, Grandpa, Spider Mom, her house and the survivors' items
 loadStatic('beartrap'); loadStatic('taser');
-loadHouse('granny_house', settings.quality === 'low' || settings.quality === 'potato'); loadProps(settings.quality === 'low' || settings.quality === 'potato'); loadScene('granny1_map'); loadScene('forest_map'); // (2.0: house.js)
+loadHouse('granny_house', settings.quality === 'low' || settings.quality === 'potato'); loadProps(settings.quality === 'low' || settings.quality === 'potato'); // (2.0: house.js)
 // an outfit's own model finished loading: redraw anything showing that character
 addEventListener('gdbd-skin', e => {
   const c = e.detail.char; forgetArt(c);
@@ -288,7 +288,7 @@ async function waitForModels(need) {
   // (1.4.4: only the scenery of the map being played; the others keep loading in the background)
   if ((!need || !need.map || need.map === 'granny') && !houseReady('granny_house')) { loading(true, 'Unlocking Granny\'s front door…'); await Promise.race([loadHouse('granny_house', settings.quality === 'low' || settings.quality === 'potato').then(h => h || loadScene('granny_map')), new Promise(r => setTimeout(r, 25000))]); }
   if (!propsReady()) await Promise.race([loadProps(settings.quality === 'low' || settings.quality === 'potato'), new Promise(r => setTimeout(r, 15000))]);
-  const SCN = { granny1: 'granny1_map', forest: 'forest_map' }, scenes = need && need.map ? [SCN[need.map]].filter(Boolean) : Object.values(SCN);
+  const SCN = { granny1: 'granny1_map', forest: 'forest_map' }, scenes = need && need.map ? [SCN[need.map]].filter(Boolean) : REGULAR_MAPS.map(k => SCN[k]).filter(Boolean);
   if (scenes.some(n => !sceneReady(n))) { loading(true, 'Unlocking Granny\'s front door…'); await Promise.race([Promise.all(scenes.map(loadScene)), new Promise(r => setTimeout(r, 25000))]); }
   // Granny and her granddaughter, when she's in the match
   // (1.4.4: only the killers in the match)
@@ -1258,7 +1258,7 @@ function renderBotsPanel() {
   // Two Killers: pick the other killer too (as a survivor: both bot killers; as a killer: your partner)
   $('bots-killer2-row').classList.toggle('hidden', !duo);
   $('bots-killer2-l').textContent = k ? 'Your partner killer' : 'Second bot killer';
-  $('bots-map-row').classList.toggle('hidden', !!(MODES[botsCfg.gm] && MODES[botsCfg.gm].map)); // (City Mode: its own map)
+  $('bots-map-row').classList.toggle('hidden', REGULAR_MAPS.length < 2 || !!(MODES[botsCfg.gm] && MODES[botsCfg.gm].map)); // (City Mode: its own map)
   renderLoadout($('bots-loadout'), botsCfg.role, true);
 }
 const randomPerks = (pool, n = PERK_SLOTS, char) => Object.keys(pool).filter(k => perkFits(k, char)).sort(() => Math.random() - 0.5).slice(0, n);
@@ -1359,7 +1359,7 @@ $('btn-bots-start').addEventListener('click', () => {
   if (CC) for (const r of roster) if (r.bot) customBot(r);
   const go = map => startHostMatch(roster, { myId: 'me', difficulty: botsCfg.diff, survDifficulty: botsCfg.sdiff, net: null, kind: 'bots', map, mode: gm, custom: CC ? { ban: CC.ban.slice() } : null });
   botsCfg.map = $('bots-map').value || botsCfg.map; // what the dropdown shows is what you get
-  if (MODES[gm].map) go(MODES[gm].map); else if (botsCfg.map === 'vote') botVote(gm, roster.filter(r => r.bot).length, go); else go(botsCfg.map);
+  if (MODES[gm].map) go(MODES[gm].map); else if (botsCfg.map === 'vote' && REGULAR_MAPS.length > 1) botVote(gm, roster.filter(r => r.bot).length, go); else go(botsCfg.map);
 });
 // ---------- map select screen (Rivals style): pictures, live tallies, a countdown ----------
 const MAP_IMG = id => (window.__MAPIMG && window.__MAPIMG[id]) || (document.querySelector('script[type=importmap]') ? '' : 'public/') + 'img/maps/' + id + '.jpg';
@@ -1367,7 +1367,7 @@ const mapName = c => c === 'random' ? 'Random' : MAP_NAMES[c] || c;
 function voteCands(gm) {
   const pool = MODES[gm] && MODES[gm].bigMap ? Object.keys(BIG_MAPS) : REGULAR_MAPS.slice();
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  return [...pool.slice(0, 3), 'random'];
+  return pool.length > 1 ? [...pool.slice(0, 3), 'random'] : pool;
 }
 function voteWinnerOf(cands, votes) {
   const v = Object.values(votes || {}); if (!v.length) return cands[Math.floor(Math.random() * cands.length)];
@@ -1748,7 +1748,7 @@ function renderBrowse() {
   if (!browseList.length) { el.innerHTML = '<p class="hint">No public lobbies right now. Create one, and it will show up here for everyone.</p>'; return; }
   el.innerHTML = browseList.map(L => {
     const st = L.p !== NET_PROTOCOL ? (L.p > NET_PROTOCOL ? 'Update your game' : 'Older version') : L.ing ? 'In a match' : L.n >= L.max ? 'Full' : '';
-    const mp = L.map === 'vote' ? 'Map vote' : mapName(L.map) || 'Map vote';
+    const mp = REGULAR_MAPS.length < 2 ? mapName(REGULAR_MAPS[0]) : L.map === 'vote' ? 'Map vote' : mapName(L.map) || 'Map vote';
     return `<div class="lb-row${L.ing ? ' ing' : ''}${L.n >= L.max ? ' full' : ''}${L.p !== NET_PROTOCOL ? ' old' : ''}"><div><span class="lb-name">${esc(L.name)}'s lobby</span><span class="lb-sub">${esc((MODES[L.gm] || MODES.classic).name)} · ${esc(mp)}${L.v ? ' · v' + esc(L.v) : ''}</span></div>
       <span class="lb-n">${L.n}/${L.max}</span>${st ? `<span class="lb-st">${st}</span>` : `<button class="btn small primary" data-join="${esc(L.code)}">Join</button>`}</div>`;
   }).join('');
@@ -1814,7 +1814,7 @@ function newVote() {
   if (!lobby) return;
   const pool = MODES[lobby.gm] && MODES[lobby.gm].bigMap ? Object.keys(BIG_MAPS) : REGULAR_MAPS.slice();
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  lobby.cands = [...pool.slice(0, 3), 'random']; lobby.votes = {};
+  lobby.cands = pool.length > 1 ? [...pool.slice(0, 3), 'random'] : pool; lobby.votes = {};
 }
 function showVote(m) {
   if (!lobby) return;
@@ -1958,7 +1958,7 @@ function renderLobby() {
   renderLobbyInvite();
   // the map vote happens on its own screen when the host starts the match
   const forced = MODES[lobby.gm] && MODES[lobby.gm].map;
-  $('map-vote').classList.toggle('hidden', lobby.map !== 'vote' && !forced);
+  $('map-vote').classList.toggle('hidden', (REGULAR_MAPS.length < 2 || lobby.map !== 'vote') && !forced);
   $('lobby-map').disabled = !lobby.isHost || !!forced;
   $('map-vote').innerHTML = forced ? `<p class="hint">Map: ${esc(MAP_NAMES[forced] || forced)} (${esc(MODES[lobby.gm].name)} is always played there).</p>` : '<p class="hint">Map: everyone votes on a map screen right before the match starts.</p>';
   const me = myLobbyPlayer();
@@ -2031,6 +2031,7 @@ $('btn-lobby-start').addEventListener('click', () => {
   lobby.inGame = true; advertise();
   const go = map => startHostMatch(roster, { myId: 'host', difficulty: lobby.diff, net: lobby.net, kind: 'online', map, mode: lobby.gm || 'classic' });
   if (MODES[lobby.gm] && MODES[lobby.gm].map) { go(MODES[lobby.gm].map); return; } // (City Mode: its own map)
+  if (REGULAR_MAPS.length < 2) { go(REGULAR_MAPS[0]); return; }
   if ((lobby.map || 'vote') !== 'vote') { go(lobby.map); return; }
   // everyone (and the bots filling empty slots) votes on the map screen first
   const total = 10000, nBots = roster.filter(r => r.bot).length, V = lobby.voting = { cands: voteCands(lobby.gm), votes: {}, ends: Date.now() + total, total, voters: ps.length + nBots, winner: null };
@@ -2480,7 +2481,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('announce').clas
 {
   loading(true, 'Entering the fog…');
   const t0 = Date.now();
-  Promise.race([Promise.all([loadScene('granny_map'), loadGranny(), loadGrandpa()]), new Promise(r => setTimeout(r, 30000))])
+  Promise.race([Promise.all([loadHouse('granny_house', settings.quality === 'low' || settings.quality === 'potato'), loadGranny(), loadGrandpa()]), new Promise(r => setTimeout(r, 30000))])
     // then a few seconds of Granny on screen before the menu
     .then(() => new Promise(r => { const iv = setInterval(() => { const s = sceneShownAt(); if ((s && Date.now() - s > 4500) || Date.now() - t0 > 40000) { clearInterval(iv); r(); } }, 200); }))
     .then(() => { if (!session && !window.__gdHold) loading(false); });
