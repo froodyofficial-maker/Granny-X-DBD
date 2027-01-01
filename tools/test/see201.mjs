@@ -33,5 +33,5 @@ wound: () => { const o = O[0]; window.__cine = null; look(4.6, 24.2, 3.5, 20, .1
   kview: () => { look(4.2, 24, 2, 8); step(30); },
 };
 if (E.EVAL) await pg.evaluate(() => { look(3, -.5, -1, -4); G.flashHeld = true; me.flash = 8; step(40); }), console.log(await pg.evaluate(E.EVAL));
-for (const k of which ? which.split(',') : Object.keys(SH).filter(k => role === 'killer' ? k[0] === 'k' : k[0] !== 'k' || false)) { await pg.evaluate(f => { (0, eval)('(' + f + ')')(); draw(); }, SH[k].toString()).catch(e => errs.push(k + ' ' + e.message.slice(0, 200))); await pg.waitForTimeout(150); await pg.screenshot({ path: `${out}_${k}.png` }); }
-console.log('errors', [...new Set(errs)].slice(0, 5)); await br.close(); srv.close();
+for (const k of which ? which.split(',') : Object.keys(SH).filter(k => role === 'killer' ? k[0] === 'k' : k[0] !== 'k' || false)) { await pg.evaluate(f => { (0, eval)('(' + f + ')')(); draw(); }, SH[k].toString()).catch(e => errs.push(k + ' ' + e.message.slice(0, 200))); await pg.waitForTimeout(k === 'res' ? 2500 : 150); await pg.screenshot({ path: `${out}_${k}.png` }); }
+if (E.PROBE) console.log(await pg.evaluate(E.PROBE)); console.log('errors', [...new Set(errs)].slice(0, 5)); await br.close(); srv.close();

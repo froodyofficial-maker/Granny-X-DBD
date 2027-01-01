@@ -659,7 +659,7 @@ function renderLoadout(container, role, compact, onChange) {
     container.innerHTML = `<div class="lo2">
       <div class="lo2-chars">${Object.values(defs).filter(c => shownChar(c.id)).map(c => `<button class="lo2-por ${lo.char === c.id ? 'on' : ''} ${ownsChar(c.id) ? '' : 'locked'}" data-c="${c.id}" title="${esc(c.name)}"><img alt="" src="${art('portrait', c.id, skinId(c.id), 120, 120)}"><span>${esc(c.name.replace(/^The /, ''))}</span>${role === 'killer' ? `<i class="pov ${c.tpv ? 'tp' : 'fp'}" title="${c.tpv ? 'Third person: you see her over the shoulder' : 'First person: you see through their eyes'}">${c.tpv ? '3RD' : '1ST'}</i>` : ''}${ownsChar(c.id) ? '' : `<i class="lock">${LIMITED(c.id) ? 'LIMITED' : 'DLC'}</i>`}</button>`).join('')}</div>
       <div class="lo2-head"><b>${esc(charName0(lo.char))}</b>${role === 'killer' && defs[lo.char] ? `<span>${icon(POWER_ICON[lo.char])}${esc(defs[lo.char].ability.name)}</span><span class="pov-tag ${defs[lo.char].tpv ? 'tp' : 'fp'}">${defs[lo.char].tpv ? 'Third-person killer' : 'First-person killer'}</span>` : ''}</div>
-      ${role === 'killer' ? '<p class="pov-legend"><i class="pov fp">1ST</i> first person: you see through the killer\'s eyes, like in Dead by Daylight · <i class="pov tp">3RD</i> third person: the camera is over the killer\'s shoulder</p>' : ''}
+      
       ${levelHTML(role, lo.char)}
       ${role === 'killer' ? kidRowHTML() : itemRowHTML() + addonRowHTML() + crowRowHTML()}
       
@@ -724,10 +724,10 @@ function renderLoadout(container, role, compact, onChange) {
 
 // ---------- settings ----------
 const QHINT = {
-  potato: (MOBILE ? 'Very Low: for older phones and tablets.' : 'Very Low: for older laptops and integrated graphics.') + ' No shadows or effects, reduced draw distance.',
-  low: 'Low: no shadows or post-processing, light foliage. Good for most ' + (MOBILE ? 'phones and tablets' : 'laptops') + '.',
-  medium: 'Medium: shadows, bloom, color grading and photo-scanned textures.',
-  high: 'High: sharper shadows, denser grass, 4x anti-aliasing and light rays. Needs a dedicated GPU.',
+  potato: 'No shadows or effects, short view distance.',
+  low: 'No shadows, short grass.',
+  medium: 'Shadows and scanned textures.',
+  high: 'Sharper shadows, dense grass, light rays. Needs a graphics card.',
 };
 function renderSettings() {
   $('set-name').value = settings.name;
@@ -747,8 +747,8 @@ function renderSettings() {
 $('tc-edit').addEventListener('click', () => { sound.play('click'); openTouchEditor(); });
 $('set-name').addEventListener('input', e => { settings.name = e.target.value.trim().slice(0, 16) || 'Player'; saveSettings(); renderShowcase(); });
 const SHINT = {
-  realistic: 'Realistic: photo-scanned surfaces, real trees, softer shadows. Use Classic on older ' + (MOBILE ? 'phones' : 'laptops') + '.',
-  classic: 'Classic: the original painted look. Lighter on older ' + (MOBILE ? 'phones' : 'laptops') + '.',
+  realistic: '',
+  classic: 'Painted textures. Faster.',
 };
 seg('set-style', v => { settings.style = v; saveSettings(); $('set-style-hint').textContent = SHINT[v]; stopBG(); makeRenderer(); startBG(); });
 // 1.6.0: Settings > Advanced graphics (settings.gfx: per-effect overrides of the preset; '' = the preset's own value)

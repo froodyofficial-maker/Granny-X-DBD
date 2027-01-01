@@ -468,7 +468,7 @@ function newBat() {
     const b = new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position), sz = b.getSize(new V3()), ax = sz.x > sz.y ? (sz.x > sz.z ? 0 : 2) : sz.y > sz.z ? 1 : 2, O = ends(o.geometry, ax); // (the blood shell sits at the far end: x up)
     const k = O.L / N.L * 1.02, d0 = N.tip.clone().sub(N.grip).normalize(), tipX = O.tip, d1 = tipX.clone().sub(O.grip).normalize(), g = g0.clone(), mid0 = N.tip.clone().add(N.grip).multiplyScalar(0.5), mid1 = O.tip.clone().add(O.grip).multiplyScalar(0.5);
     g.applyMatrix4(new THREE.Matrix4().makeTranslation(mid1.x, mid1.y, mid1.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(d0, d1))).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-mid0.x, -mid0.y, -mid0.z)));
-    o.geometry = g; const m = m0.clone(); m.name = 'ASHSEN_2'; m.metalness = 0; m.metalnessMap = null; m.roughness = 1; m.envMapIntensity = 0.15; m.normalScale && m.normalScale.set(0.7, 0.7); o.material = m;
+    o.geometry = g; const m = m0.clone(); m.name = 'ASHSEN_2'; m.metalness = 0; m.metalnessMap = null; m.roughnessMap = null; m.roughness = 0.78; m.envMapIntensity = 0.15; m.normalScale && m.normalScale.set(0.7, 0.7); o.material = m;
   });
 }
 export function makeGrannyGlb(sk = {}, lite = false) {

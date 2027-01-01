@@ -27,6 +27,7 @@ import { MOBILE, touchName, setTouchCtx, mobileText } from './touch.js';
 const KL = (s, id) => MOBILE ? touchName(id) : keyLabel(s, id);
 const B = x => MOBILE ? touchName(x) : x;
 import { bakeArm } from './fpArms.js';
+import { TORCH } from './house.js';
 import { BloodDecals, Gibs, hitWound, jointWound, torsoPoint, slashAt, BloodSheets, killerBlood } from './gore.js';
 import { rigOf } from './exec.js';
 import { MORI, moriShot, sm as moriSm, TRAP } from './mori.js';
@@ -396,6 +397,7 @@ export class Game {
     this.scene.add(this.camera);
     this.sparks = new Particles(this.scene, THREE.AdditiveBlending, 0.12);
     // one shared spotlight for flashlights (kept in the scene so the light count never changes)
+    if (this.settings.quality === 'low') { const TL = this.torchLight = new THREE.SpotLight(0xffe6c4, 0, 26, TORCH_A, 0.3, 1.5); this.scene.add(TL, TL.target); this.torchBest = Infinity; } // (phones: the same torch without shadows)
     if (this.settings.quality === 'medium' || this.settings.quality === 'high') {
       // 2.0.1: a real torch: the reflector's hot middle and its rings thrown on the wall (a picture in the light), and everything in the way throws a shadow
       const TL = this.torchLight = new THREE.SpotLight(0xffe6c4, 0, 34, TORCH_A, 0.12, 1.5); TL.castShadow = true; TL.shadow.mapSize.set(1024, 1024); TL.shadow.camera.near = 0.35; TL.shadow.camera.far = 30; TL.shadow.bias = -0.0006; TL.shadow.normalBias = 0.02; TL.shadow.autoUpdate = false; TL.shadow.needsUpdate = true;
@@ -2003,13 +2005,14 @@ export class Game {
   updateTorchLight() {
     if (!this.torchLight) return;
     const L = this.torchLight, g = this.torchFrom;
-    const k = g ? 380 * (0.97 + 0.03 * Math.sin(this.t * 31) * Math.sin(this.t * 13.7)) : 0; L.intensity += (k - L.intensity) * (g ? 0.5 : 1); if (g) L.shadow.needsUpdate = true;
+    const k = g ? 380 * (0.97 + 0.03 * Math.sin(this.t * 31) * Math.sin(this.t * 13.7)) : 0; L.intensity += (k - L.intensity) * (g ? 0.5 : 1); if (g && L.castShadow) L.shadow.needsUpdate = true;
     if (g) L.color.setHex(g.userData.uv ? 0xb08aff : 0xffe6c4);
     if (g) {
       L.position.copy(g.position);
       const f = new THREE.Vector3(0, 0, 9).applyQuaternion(g.quaternion);
       L.target.position.copy(g.position).add(f);
     }
+    if (!L.castShadow) { TORCH.tI.value = g ? 2.6 : 0; if (g) { TORCH.tP.value.copy(g.position); TORCH.tD.value.set(0, 0, 1).applyQuaternion(g.quaternion); } }
     this.torchBest = Infinity; this.torchFrom = null;
   }
 
