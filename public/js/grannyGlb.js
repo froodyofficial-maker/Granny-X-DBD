@@ -761,6 +761,7 @@ export function makeSpiderMom(lite = false) {
   if (!M.spidermom) return null;
   const R = new AnimRig('spidermom', {}, lite);
   R.kind = 'npc';
+  R.meshes.forEach(o => { for (const m of [].concat(o.material)) if (m.color && !m.userData.dim) { m.userData.dim = true; m.color.multiplyScalar(.45); m.color.g *= .93; m.color.b *= .86; if (m.emissiveIntensity) m.emissiveIntensity *= .4; } }); // (2.0: she glowed white under the moon)
   R.play = (name, dt) => {
     const k = 1 - Math.exp(-dt * 8);
     for (const n in R.acts) { const t = n === name ? 1 : 0; R.w[n] += (t - R.w[n]) * k; R.acts[n].setEffectiveWeight(R.w[n]); R.acts[n].paused = false; }

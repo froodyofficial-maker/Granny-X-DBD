@@ -30,7 +30,7 @@ R_ = {
  'Ground_Mur': [(.73, 1, .25, 1, 'yard'), (0, .73, .25, 1, None), (0, 1, 0, .25, 'stone')],
 }
 DROP = {'TexturesCom_MetalBare0095_S', 'CamPicGateClosed', 'TexturesCom_MetalBare0154_2_S'}
-DULL = {'Mattor': (.62, .7), 'Kitchen': (.55, .62), 'Furniture1': (.6, .6), 'TV_room': (.6, .6), 'Old_Car': (.7, .85), 'Drawer': (.6, .62), 'GrannyFurnitures': (.6, .62), 'Hurts': (.55, .55), 'Generator': (.55, .6)}
+DULL = {'Mattor': (.62, .7), 'Kitchen': (.55, 1.9), 'Furniture1': (.6, .6), 'TV_room': (.6, .6), 'Old_Car': (.7, .85), 'Drawer': (.6, .62), 'GrannyFurnitures': (.6, .62), 'Hurts': (.55, .55), 'Generator': (.55, .6)}
 def glb():
     b = open(SRC, 'rb').read(); l = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + l]); bo = 28 + l
     def acc(i):

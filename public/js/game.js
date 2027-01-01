@@ -1,4 +1,5 @@
 // Client runtime: rendering, input, camera, HUD, audio. Works the same for host and remote clients.
+import { prop, propsReady } from './props.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -2054,14 +2055,17 @@ export class Game {
       const gold = new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 0.8, roughness: 0.3, emissive: 0x3a2a08, emissiveIntensity: 0.4 });
       for (const c of M.chests) {
         const g = new THREE.Group(); g.position.set(c.x, 0, c.z); g.rotation.y = c.rot; g.scale.setScalar(1.15);
+        const lid = new THREE.Group(), sc = propsReady() && prop('chest'); lid.position.set(0, 0.42, sc ? -0.257 : -0.28); g.add(lid);
+        if (sc) { const top = sc.children.find(o => o.name === 'lid'); g.add(sc); lid.add(top); top.position.set(0, -0.42, 0.257); } // (2.0: a scanned chest, its own lid on the hinge)
+        else {
         const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.42, 0.56), wood); box.position.y = 0.21; g.add(box);
         for (const x of [-0.33, 0.33]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.58), iron); band.position.set(x, 0.21, 0); g.add(band); }
-        const lid = new THREE.Group(); lid.position.set(0, 0.42, -0.28); g.add(lid);
         const top = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.96, 16, 1, false, 0, Math.PI), wood); top.rotation.set(0, 0, Math.PI / 2); top.position.set(0, 0, 0.28); top.scale.set(1, 1, 0.8); lid.add(top); // (1.6.0: a bigger, rounder lid)
         // (1.7.0) the flat underside of the lid: a half cylinder is open there, so from below/when open you looked through it
         const under = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.025, 0.48), new THREE.MeshStandardMaterial({ color: 0x3e2814, roughness: 0.9, map: wood.map })); under.position.set(0, 0.012, 0.28); lid.add(under);
         for (const x of [-0.33, 0.33]) { const band = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.06, 14, 1, false, 0, Math.PI), iron); band.rotation.set(0, 0, Math.PI / 2); band.position.set(x, 0, 0.28); band.scale.set(1, 1, 0.82); lid.add(band); }
         const lock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.04), gold); lock.position.set(0, 0.4, 0.3); g.add(lock);
+        }
         g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         const glow = new THREE.Mesh(new THREE.CircleGeometry(0.32, 20), new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
         glow.rotation.x = -Math.PI / 2; glow.position.y = 0.43; glow.visible = false; g.add(glow); // (1.6.0: no glowing circle on the chest)

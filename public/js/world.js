@@ -9,6 +9,8 @@ import { buildCity } from './cityworld.js';
 import { rng, barBox } from './map.js';
 import { tex } from './textures.js';
 import { makeHouse } from './house.js';
+import { bothLit, scan, scanGround, boards } from './scans.js';
+import { prop, propGeo, propMat, propsReady } from './props.js';
 import { woodWall, brickWall, stoneWall } from './walls.js';
 import { photoGround } from './pbr.js';
 import { buildMeatWorld, updateMeatLights } from './meatworld.js';
@@ -73,12 +75,8 @@ function winterize(L) {
     ground: [0xc4cedc, 0xd8e0ec, 0x8e9098, 0x6c6a6a, 0xaab2c0, 0xb6bfcc], groundTex: S.groundTex, snowcaps: true, trees: L.trees === 'pine' ? 'snowpine' : L.trees,
     bush: 0xaab6c4, grass: 0, grassTint: 0xa8b0a0, groundFog: 0xb8c8e0, groundFogK: Math.max(1.2, L.groundFogK * 0.9), particles: 'snow', winter: true };
 }
-// plants are cards seen from both sides: three.js turns the normal round on the far side, which made half of them black
-const bothLit = m => { const old = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { old && old.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }; m.customProgramCacheKey = () => 'both' + (old ? old.toString().length : 0); return m; };
-const scans = {};
-const scanGround = () => scan('ground', 92);
-// (2.0: phones get the scanned surfaces too, one picture each with the relief painted in; computers have the full scans, pbr.js)
-function scan(n, rep = 1) { if (scans[n]) return scans[n]; const i = new Image(), t = scans[n] = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; i.onload = () => { t.image = i; t.needsUpdate = true; }; i.src = (window.__ROOMIMG && window.__ROOMIMG[n]) || (document.querySelector('script[type=importmap]') ? '' : 'public/') + 'img/rooms/' + n + '.webp'; return t; }
+let moonT = null; // the moon's face: dark seas, bright rims, a soft edge
+function moonFace() { if (moonT) return moonT; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); let h = 77; const r = () => (h = (h * 16807) % 2147483647) / 2147483647; x.beginPath(); x.arc(128, 128, 122, 0, 7); x.clip(); x.fillStyle = '#d8d6d0'; x.fillRect(0, 0, 256, 256); const blob = (px, py, q, col) => { const g = x.createRadialGradient(px, py, 0, px, py, q); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - q, py - q, q * 2, q * 2); }; for (const [a, b, q] of [[92, 82, 46], [132, 76, 34], [160, 104, 40], [70, 128, 44], [108, 142, 36], [176, 140, 26], [84, 176, 24]]) for (let i = 0; i < 9; i++) blob(a + (r() - .5) * q, b + (r() - .5) * q, q * (.3 + r() * .55), 'rgba(70,74,84,.2)'); for (let i = 0; i < 130; i++) { const a = r() * 256, b = r() * 256, q = 1.5 + r() * r() * 9; blob(a + q * .3, b + q * .3, q * 1.3, 'rgba(60,62,70,.28)'); blob(a - q * .2, b - q * .2, q * .8, 'rgba(255,252,240,.3)'); } const g = x.createRadialGradient(128, 128, 84, 128, 128, 123); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,24,36,.55)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); moonT = new THREE.CanvasTexture(c); moonT.colorSpace = THREE.SRGBColorSpace; return moonT; }
 export function buildWorld(M, quality = 'medium') {
   const HF = M.half || HALF;
   if (M.indoor) return buildMeatWorld(M, quality);
@@ -116,13 +114,13 @@ export function buildWorld(M, quality = 'medium') {
     hemi.intensity *= 0.75; W.amb.intensity *= 0.55; moon.intensity *= 1.45; fill.intensity *= 1.5;
     // 1.6.0: a low moon (long shadows, lit edges on walls and trunks), cooler and brighter, and less flat fill
     hemi.intensity *= 0.8; W.amb.intensity *= 0.7; moon.intensity *= 1.3; moon.color.lerp(new THREE.Color(0x9fbaff), 0.35);
-    if (M.map === 'granny' && !LK.winter) { hemi.intensity *= 1.7; W.amb.intensity *= 2.2; } // (2.0: shaded walls keep their detail; the house itself has its own baked light)
+    if (M.map === 'granny' && !LK.winter) { hemi.intensity *= 2.1; W.amb.intensity *= 2.6; } // (2.0: shaded walls keep their detail; the house itself has its own baked light)
   }
 
   // ---------- sky: gradient, stars, moon with halo, drifting clouds ----------
   const sky = new THREE.Mesh(new THREE.SphereGeometry(450, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(LK.sky[0]) }, mid: { value: new THREE.Color(LK.sky[1]) }, bot: { value: new THREE.Color(FOG_COLOR) }, mdir: { value: new THREE.Vector3(30, 60, 20).normalize() } },
+    uniforms: { top: { value: new THREE.Color(LK.sky[0]) }, mid: { value: new THREE.Color(LK.sky[1]) }, bot: { value: new THREE.Color(FOG_COLOR) }, mdir: { value: MOON_OFF.clone().normalize() } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 mdir; varying vec3 vP;
       void main(){ vec3 d = normalize(vP); float h = clamp(d.y, 0.0, 1.0);
@@ -136,11 +134,14 @@ export function buildWorld(M, quality = 'medium') {
   sky.scale.setScalar(Math.min(1, q.far * 0.9 / 480));
   scene.add(sky); W.sky = sky;
   const starsGeo = new THREE.BufferGeometry(), sp = [];
-  for (let i = 0; i < 1600; i++) { const a = R() * 6.283, e = 0.2 + R() * 1.3, r = 420; sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); }
+  const sb = []; for (let i = 0; i < 1600; i++) { const a = R() * 6.283, e = Math.asin(0.12 + R() * 0.87), r = 420; sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); sb.push(Math.pow(R(), 5)); }
+  starsGeo.setAttribute('b', new THREE.Float32BufferAttribute(sb, 1));
   starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-  sky.add(new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0xc0cce8, size: 1.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.75 })));
-  const moonDir = new THREE.Vector3(30, 60, 20).normalize();
-  const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(8, 32), new THREE.MeshBasicMaterial({ color: LK.moonDisc, fog: false }));
+  sky.add(new THREE.Points(starsGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, // (2.0: round, mostly faint, a few bright ones)
+    vertexShader: 'attribute float b; varying float vB; void main(){ vB = b; gl_PointSize = 1.5 + 2.2 * b; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying float vB; void main(){ float d = length(gl_PointCoord - .5) * 2.0; gl_FragColor = vec4(vec3(.72, .8, 1.0) * (.07 + .75 * vB) * smoothstep(1.0, .2, d), 1.0); }' })));
+  const moonDir = MOON_OFF.clone().normalize(); // (2.0: the moon you see is where the light comes from)
+  const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(8, 32), new THREE.MeshBasicMaterial({ color: LK.moonDisc, map: moonFace(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   moonDisc.position.copy(moonDir).multiplyScalar(396); moonDisc.lookAt(0, 0, 0); sky.add(moonDisc);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow').map, color: LK.halo, fog: false, depthWrite: false, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending }));
   halo.scale.setScalar(110); halo.position.copy(moonDir).multiplyScalar(395); sky.add(halo);
@@ -237,6 +238,7 @@ export function buildWorld(M, quality = 'medium') {
     const thin = Math.min(b.hx, b.hz) < .5 && b.h > .6, mk = b.kind === 'wall' && thin && (key === 'wood' || key === 'boards') ? woodWall : b.kind === 'wall' && thin && key === 'brick' ? brickWall : (b.kind === 'wall' || b.kind === 'stone') && key === 'stone' && b.h < 5 ? stoneWall : null;
     if (mk) { (groups[key] ||= []).push(...mk(b, b.h, R, lite)); if (LK.snowcaps) addBox('snowcap', { x: b.x, z: b.z }, b.h, b.h + 0.1, b.hx + 0.05, b.hz + 0.05, 2); continue; }
     addBox(key, b, 0, b.h, b.hx, b.hz, b.kind === 'boundary' ? 2.4 : tileOf(key));
+    if (b.kind === 'boundary' && !LK.snowcaps && M.map === 'granny') { const ax = b.hx > b.hz, lg = Math.max(b.hx, b.hz), n = Math.round(lg * 2 / 6.5); for (let i = 0; i <= n; i++) { const o = -lg + .4 + (lg * 2 - .8) * i / n, P = { x: b.x + (ax ? o : 0), z: b.z + (ax ? 0 : o) }; addBox(key, P, 0, b.h + .3, ax ? .42 : b.hx + .14, ax ? b.hz + .14 : .42, 2.4); addBox('stone', P, b.h + .3, b.h + .46, ax ? .52 : b.hx + .24, ax ? b.hz + .24 : .52, 1.15); } } // (2.0: piers)
     if (b.kind === 'boundary') { addBox('stone', { x: b.x, z: b.z }, b.h, b.h + 0.25, b.hx + 0.12, b.hz + 0.12); continue; }
     if (LK.snowcaps && (b.kind === 'wall' || b.kind === 'sill' || b.kind === 'logpile' || b.kind === 'stone' || b.kind === 'truck' || b.kind === 'crate')) addBox('snowcap', { x: b.x, z: b.z }, b.h, b.h + 0.12, b.hx + 0.06, b.hz + 0.06, 2);
     if (b.kind === 'wall' && LK.ruins) {
@@ -255,8 +257,8 @@ export function buildWorld(M, quality = 'medium') {
   for (const v of M.visual) if (v.type === 'lintel') addBox(v.style, { x: v.x, z: v.z }, v.y0, v.y1, v.hx, v.hz, tileOf(v.style));
   const moss = new THREE.Color(0x3e4a2a), grime = new THREE.Color(0x4a4034);
   for (const key in groups) {
-    const material = key === 'bark' ? mat(0x6a5a4a, { map: 'bark', photo: 'deadbark', uvm: [1.6, 3], tint: 0 }) : (styleMat[key] || styleMat.stone)();
-    if (!lite && (key === 'wood' || key === 'boards') && M.map !== 'city' && M.map !== 'xmas') { material.map = scan('w_wood'); material.color.setHex(0xd8d4cc); material.userData.keepMap = true; }
+    let material = key === 'bark' ? mat(0x6a5a4a, { map: 'bark', photo: 'deadbark', uvm: [1.6, 3], tint: 0 }) : (styleMat[key] || styleMat.stone)();
+    if (!lite && (key === 'wood' || key === 'boards') && M.map !== 'city' && M.map !== 'xmas') material = boards(false).clone();
     if (lite) { const sn = { wood: 'w_wood', boards: 'w_wood', dark: 'w_wood', rail: 'w_wood', brick: 'w_brick', stone: 'w_stone', bark: null }[key]; if (sn) { material.map = scan(sn); material.color.setHex(0xffffff); material.needsUpdate = true; } }
     const geo = mergeGeos(groups[key]);
     if (geo.attributes.color) geo.userData.tone = geo.attributes.color.array.slice();
@@ -281,6 +283,7 @@ export function buildWorld(M, quality = 'medium') {
 
   // ---------- trees (instanced): natural pines + twisted dead trees ----------
   const barkM = mat(0x4e4034, { map: 'bark', rough: 1, uvm: [1.9, 9.5], tint: 0.1 });
+  if (lite) { barkM.map = scan('w_bark'); barkM.color.setHex(0xb0aaa4); barkM.needsUpdate = true; }
   const ft = tex('foliage');
   const needleM = lite ? new THREE.MeshLambertMaterial({ vertexColors: true, map: ft.map }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: ft.map, normalMap: ft.normalMap });
   const trees = [...M.trees.map(t => ({ ...t, inner: true }))];
@@ -330,6 +333,7 @@ export function buildWorld(M, quality = 'medium') {
   const rockM = mat(0xc4bdb2, { map: 'rock', rough: 0.95, photo: false }).clone(); if (lite) { rockM.map = null; rockM.color.setHex(0x5c5a58); } if (LK.winter || LK.snowcaps) snowTop(rockM); // (1.9.0: the mossy scan turned them turquoise at night)
   for (let v = 0; v < 3; v++) {
     const list = M.rocks.filter((_, i) => i % 3 === v);
+    if (propsReady() && !LK.winter && !LK.snowcaps) { const bg = propGeo('boulder').clone(); bg.translate(-.08, 0, -.02); bg.scale(.84, 1.05, 1.25); bg.rotateY(v * 2.1); inst(bg, propMat('boulder'), list, t => new THREE.Vector3(t.r * 1.05, Math.max(.6, t.h * 1.05), t.r * 1.05)); continue; } // (2.0: scanned)
     inst(rockGeo(v + 1), rockM, list, t => new THREE.Vector3(t.r * 1.15, Math.max(0.5, t.h * 0.75), t.r * 1.15));
   }
   const blocked = (x, z, pad) => {
@@ -399,7 +403,7 @@ export function buildWorld(M, quality = 'medium') {
             transformed.x += sway * 0.09 * position.y * position.y * 3.0;
             transformed.z += sway * 0.05 * position.y * position.y * 3.0;`);
       };
-    } else { const n = ggeo.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); gm = new THREE.MeshLambertMaterial({ map: scan('g_grass'), alphaTest: 0.4, side: THREE.DoubleSide, color: 0xc8c4b4 }); }
+    } else { const n = ggeo.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); gm = new THREE.MeshLambertMaterial({ map: scan('g_grass'), alphaTest: 0.4, side: THREE.DoubleSide, color: 0x9aa098 }); }
     bothLit(gm);
     const list = [];
     const nGrass = q.grass * LK.grass * (real ? 1.15 : 1);
@@ -437,8 +441,10 @@ export function buildWorld(M, quality = 'medium') {
   const poolTex = tex('glow').map;
   for (const L of lampSpots) {
     const g = new THREE.Group(); g.position.set(L.x, 0, L.z); g.rotation.y = R() * 6.28;
+    const sl = propsReady() && prop('lamp'), LX = sl ? 0 : 0.66, LY = sl ? 3.27 : 3.16; if (sl) g.add(sl); // (2.0: a scanned iron street lamp)
     // 1.6.0: an old cast-iron street lamp: stepped base, tapered post with collars, a scrolled bracket and a glass lantern
     const pm = (geo, x, y, z, rx = 0, ry = 0, rz = 0, m = postM) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; g.add(o); return o; };
+    if (!sl) {
     pm(new THREE.CylinderGeometry(0.2, 0.26, 0.22, 10), 0, 0.11, 0); pm(new THREE.CylinderGeometry(0.13, 0.18, 0.3, 10), 0, 0.37, 0);
     pm(new THREE.CylinderGeometry(0.055, 0.085, 2.9, 10), 0, 1.95, 0);
     for (const y of [0.55, 1.6, 3.35]) pm(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10), 0, y, 0);
@@ -446,19 +452,19 @@ export function buildWorld(M, quality = 'medium') {
     pm(new THREE.TorusGeometry(0.16, 0.02, 6, 12, Math.PI), 0.2, 3.18, 0, 0, 0, Math.PI);
     // lantern: a cap, four glass panes round the bulb, a base plate
     pm(new THREE.ConeGeometry(0.2, 0.16, 4, 1), 0.66, 3.4, 0, 0, Math.PI / 4, 0); pm(new THREE.SphereGeometry(0.035, 8, 6), 0.66, 3.5, 0);
-    pm(new THREE.BoxGeometry(0.26, 0.03, 0.26), 0.66, 3.03, 0);
+    pm(new THREE.BoxGeometry(0.26, 0.03, 0.26), 0.66, 3.03, 0); }
     const glassM = new THREE.MeshStandardMaterial({ color: 0xffe8b0, emissive: LK.lamp, emissiveIntensity: 0.6, transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false });
-    for (let k = 0; k < 4; k++) { const a2 = k * Math.PI / 2; const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.28), glassM); pane.position.set(0.66 + Math.sin(a2) * 0.12, 3.18, Math.cos(a2) * 0.12); pane.rotation.y = a2; g.add(pane); }
-    for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) pm(new THREE.BoxGeometry(0.018, 0.3, 0.018), 0.66 + dx * 0.12, 3.18, dz * 0.12);
+    if (sl) g.add(new THREE.Mesh(propGeo('lamp', 'glass'), glassM)); else for (let k = 0; k < 4; k++) { const a2 = k * Math.PI / 2; const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.28), glassM); pane.position.set(0.66 + Math.sin(a2) * 0.12, 3.18, Math.cos(a2) * 0.12); pane.rotation.y = a2; g.add(pane); }
+    if (!sl) for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) pm(new THREE.BoxGeometry(0.018, 0.3, 0.018), 0.66 + dx * 0.12, 3.18, dz * 0.12);
     const bulbM = new THREE.MeshStandardMaterial({ color: 0x332a1a, emissive: LK.lamp, emissiveIntensity: 3 });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), bulbM); bulb.position.set(0.66, 3.16, 0); g.add(bulb);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), bulbM); bulb.position.set(LX, LY, 0); g.add(bulb);
     const pool = new THREE.Mesh(new THREE.CircleGeometry(4.2, 24), new THREE.MeshBasicMaterial({ map: poolTex, color: LK.lamp, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false }));
-    pool.rotation.x = -Math.PI / 2; pool.position.set(0.66, 0.04, 0); g.add(pool);
-    if (!lite && GFXO.beams !== false) { const beam = new THREE.Mesh(BEAM_GEO(), lampBeamMat()); beam.position.set(0.66, 3.05, 0); beam.renderOrder = 3; g.add(beam); } // (1.6.0: light falling through the mist)
+    pool.rotation.x = -Math.PI / 2; pool.position.set(LX, 0.04, 0); g.add(pool);
+    if (!lite && GFXO.beams !== false) { const beam = new THREE.Mesh(BEAM_GEO(), lampBeamMat()); beam.position.set(LX, LY - .11, 0); beam.renderOrder = 3; g.add(beam); } // (1.6.0: light falling through the mist)
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: poolTex, color: 0xffc070, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.scale.setScalar(1.1); glow.position.set(0.66, 3.16, 0); g.add(glow);
+    glow.scale.setScalar(1.1); glow.position.set(LX, LY, 0); g.add(glow);
     let light = null;
-    if (W.lamps.length < 10) { light = new THREE.PointLight(LK.lamp, 7, 11, 1.6); light.position.set(0.66, 3.0, 0); g.add(light); } // (1.6.0: every quality: the light pool decides which ones are real)
+    if (W.lamps.length < 10) { light = new THREE.PointLight(LK.lamp, 7, 11, 1.6); light.position.set(LX + (sl ? .45 : 0), 3.0, 0); g.add(light); } // (1.6.0: every quality: the light pool decides which ones are real)
     scene.add(g);
     W.lamps.push({ bulbM, pool, glow, light, ph: R() * 10 });
   }

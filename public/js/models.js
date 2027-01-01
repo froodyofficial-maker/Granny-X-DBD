@@ -16,6 +16,8 @@ import { makeStaticKiller, animateStaticKiller, cloneStatic } from './glbModels.
 import { applySkinFx } from './skinfx.js';
 import { GFX, realistic, surface } from './gfx.js';
 import { photoMaterial } from './pbr.js';
+import { boards } from './scans.js';
+import { prop, propMat, propsReady } from './props.js';
 
 // ---------- aura material ----------
 const auraMats = new Map();
@@ -1208,11 +1210,15 @@ export function makeGenerator() {
   const steel = mat(0x2a2826, { map: 'metal', metal: 0.7, rough: 0.45 }), chrome = mat(0x9a9890, { metal: 0.9, rough: 0.25 });
   const tankM = mat(0x8a6a24, { map: 'metal', metal: 0.4, rough: 0.5 }), rubber = mat(0x141312, { rough: 0.8 });
   const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, par = g) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = true; me.receiveShadow = true; par.add(me); return me; };
+  // 2.0: a scanned petrol generator; the cylinder head on top, the pistons and the lamp mast are ours (they show how far along it is)
+  const scanned = propsReady() && prop('generator'); let body;
+  if (scanned) { scanned.scale.setScalar(1.58); scanned.position.set(0, 0.01, 0); g.add(scanned); body = scanned.children[0]; const rm = propMat('drum') || steel; add(G.box(0.74, 0.1, 0.2), rm, -0.04, 0.93, 0.16); }
+  else {
   // skid frame
   for (const z of [-0.4, 0.4]) add(G.box(1.4, 0.08, 0.1), steel, 0, 0.04, z);
   for (const x of [-0.55, 0, 0.55]) add(G.box(0.08, 0.06, 0.9), steel, x, 0.1, 0);
   // engine block + crankcase
-  const body = add(G.box(1.0, 0.62, 0.72), paint, 0.02, 0.45, 0);
+  body = add(G.box(1.0, 0.62, 0.72), paint, 0.02, 0.45, 0);
   add(G.box(1.04, 0.08, 0.76), paint2, 0.02, 0.78, 0);                 // top lip
   add(G.box(0.3, 0.42, 0.62), steel, -0.62, 0.36, 0);                  // alternator housing
   add(G.cyl(0.24, 0.24, 0.12, 14), steel, -0.8, 0.38, 0, 0, 0, Math.PI / 2);
@@ -1234,6 +1240,7 @@ export function makeGenerator() {
   // hazard stripes along the front of the base
   if (!STRIPES) { const c = document.createElement('canvas'); c.width = 128; c.height = 16; const x = c.getContext('2d'); x.fillStyle = '#d8a420'; x.fillRect(0, 0, 128, 16); x.fillStyle = '#141210'; for (let k = -16; k < 128; k += 16) { x.beginPath(); x.moveTo(k, 16); x.lineTo(k + 8, 0); x.lineTo(k + 16, 0); x.lineTo(k + 8, 16); x.fill(); } STRIPES = new THREE.CanvasTexture(c); STRIPES.colorSpace = THREE.SRGBColorSpace; }
   add(G.box(1.0, 0.06, 0.01), new THREE.MeshStandardMaterial({ map: STRIPES, roughness: 0.7 }), 0.02, 0.2, 0.365);
+  }
   const pistons = [];
   for (let i = 0; i < 4; i++) { const p = add(G.cyl(0.065, 0.065, 0.28, 12), chrome, -0.28 + i * 0.16, 1.02, 0.16); pistons.push(p); add(G.cyl(0.085, 0.085, 0.05, 12), steel, -0.28 + i * 0.16, 0.84, 0.16); }
   // work-lamp mast: a pole, a bracket and three caged bulbs, fed by a cable from the panel
@@ -1319,14 +1326,14 @@ export const makeCage = makeHook;
 export function makeBarricade(half) {
   const pivot = new THREE.Group();
   const lean = new THREE.Group(); pivot.add(lean);
-  const wood = mat(0x8a6a48, { map: 'wood', rough: 0.9 });
+  const wood = boards(DETAIL.lite, true, 0xd8d0c4), rail = boards(DETAIL.lite, false, 0xc8c0b4);
   const w = half * 2 + 0.1, h = 1.1;
   const n = Math.max(3, Math.round(w / 0.36));
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(G.box(w / n - 0.04, h, 0.06), wood);
     m.position.set((i + 0.5) * w / n, h / 2, 0); m.rotation.z = (Math.random() - 0.5) * 0.04; m.castShadow = true; lean.add(m);
   }
-  for (const y of [0.25, 0.85]) { const m = new THREE.Mesh(G.box(w, 0.12, 0.05), wood); m.position.set(w / 2, y, 0.06); m.castShadow = true; lean.add(m); }
+  for (const y of [0.25, 0.85]) { const m = new THREE.Mesh(G.box(w, 0.12, 0.05), rail); m.position.set(w / 2, y, 0.06); m.castShadow = true; lean.add(m); }
   pivot.userData = { lean, w };
   return pivot;
 }
