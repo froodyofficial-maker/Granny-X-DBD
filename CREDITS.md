@@ -94,3 +94,6 @@ Mixed for this game (tools/sfx/build.py) from recordings released under CC0 on O
 
 ## The rooms in the menu (img/rooms)
 Rendered by us from models and materials by Poly Haven (polyhaven.com), CC0.
+
+## Menu lettering
+Oswald by The Oswald Project Authors (github.com/googlefonts/OswaldFont), SIL Open Font License 1.1.
