@@ -1363,7 +1363,7 @@ export class Game {
   // 1.9.0: the ground under a step, and whether a spot is inside a building
   indoorsAt(x, z) { return !!(this.M.isIndoors && this.M.isIndoors(x, z)); }
   snowy() { return this.M.mapId === 'xmas' || this.M.map === 'xmas' || !!(this.W.fx && this.W.fx.snow); }
-  groundAt(x, z, fl) { return fl > 0 || this.indoorsAt(x, z) ? 'wood' : this.snowy() ? 'snow' : this.M.map === 'city' || this.M.mapId === 'city' ? 'stone' : 'grass'; }
+  groundAt(x, z, fl) { return fl > 0 || this.indoorsAt(x, z) ? 'wood' : this.snowy() ? 'snow' : this.M.map === 'city' || this.M.mapId === 'city' ? 'stone' : this.W && this.W.plan ? (this.W.plan.stone(x, z) > 0.5 ? 'stone' : this.W.plan.mud(x, z) > 0.55 ? 'dirt' : 'grass') : 'grass'; }
   bodyGore(p, c, dt) {
     const G = c.rig.gore, prev = c.goreSt;
     const st = p.st + (p.hp === 1 ? '1' : '2');
@@ -2362,6 +2362,8 @@ export class Game {
 this.earX = me.x; this.earZ = me.z;
     sound.occ ||= null; if (this.occFor !== this.M) { this.occFor = this.M; const M = this.M; sound.occ = (x, z) => { const inA = this.indoorsAt(this.earX, this.earZ), inB = this.indoorsAt(x, z); return losBlocked(M, this.earX, this.earZ, x, z) ? (inA !== inB ? 0.8 : 0.45) : inA !== inB ? 0.3 : 0; }; }
     if ((this.ambT = (this.ambT || 0) - 1) <= 0) { this.ambT = 15; sound.space(this.indoorsAt(me.x, me.z) || me.fl > 0); sound.ambience(true, { snow: this.snowy() }); }
+    if (this.M.map === 'granny') sound.spot('clock', 4.7, 0.6, me.fl > 0 ? 0.25 : 0.9, 2.5, 15);
+    sound.breath(me.role !== 'survivor' || me.st !== 'ok' ? 0 : Math.min(0.5, (me.hp < 2 ? 0.2 : 0) + (chase > 0.35 ? 0.24 : intensity > 0.55 ? 0.1 : 0)), me.char === 'mara' || me.char === 'june');
     this.terrorI = intensity;
     sound.gens(this.M.gens.map((g, i) => ({ x: g.x, z: g.z, rep: S.gens[i].n > 0, done: S.gens[i].done })));
   }

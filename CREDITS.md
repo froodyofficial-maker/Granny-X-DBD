@@ -92,8 +92,93 @@ Mixed for this game (tools/sfx/build.py) from recordings released under CC0 on O
 - UI Sound Effects (Button Clicks, User Feedback, Notifications), by Robin Lamb: https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications
 - Voices of Madness, by eugeneloza: https://opengameart.org/content/voices-of-madness
 
+### 2.0: the house and its garden (tools/sfx/garden.py)
+
+From freesound.org by way of the FSD50K collection, only recordings their makers released under CC0:
+
+- 19.wav, by adcbicycle: https://freesound.org/s/13871/
+- gate_1.wav, by jaava73: https://freesound.org/s/54269/
+- Rubber Metal Wood Impact Collision Bang, by qubodup: https://freesound.org/s/54850/
+- Wooden Door Squeaking Short 3.aif, by RutgerMuller: https://freesound.org/s/104095/
+- Wooden Door Squeaking Short 2.aif, by RutgerMuller: https://freesound.org/s/104098/
+- eagle-owl.wav, by greither: https://freesound.org/s/115608/
+- CricketFallEveningNov2011.wav, by kvgarlic: https://freesound.org/s/134772/
+- Crack_of_branch.wav, by Adam_N: https://freesound.org/s/144890/
+- piranha_start.wav, by granconill: https://freesound.org/s/156358/
+- Crack of branch 3.wav, by Adam_N: https://freesound.org/s/164472/
+- Creak_floorboard 01.wav, by Adam_N: https://freesound.org/s/164494/
+- Hoot_1.wav, by Adam_N: https://freesound.org/s/164651/
+- Deadly Trap with Spikes and Sharp Sticks for Video Games, by qubodup: https://freesound.org/s/166605/
+- Moaning Chair.aif, by Housed1J: https://freesound.org/s/175410/
+- kitchen window 10 - 3.2.11.wav, by toiletrolltube: https://freesound.org/s/182899/
+- kitchen window 15 - 3.2.11.wav, by toiletrolltube: https://freesound.org/s/182904/
+- kitchen window 6 - 3.2.11.wav, by toiletrolltube: https://freesound.org/s/182915/
+- living room window 11 - 3.2.11.wav, by toiletrolltube: https://freesound.org/s/182923/
+- engine-idle-2.wav, by gthall: https://freesound.org/s/222805/
+- floorboards creaking, by stondi: https://freesound.org/s/248258/
+- Crunching Bones.wav, by spookymodem: https://freesound.org/s/249811/
+- Hitting a table, by JoCaFe: https://freesound.org/s/250875/
+- creak8.wav, by Reitanna: https://freesound.org/s/264154/
+- creak6.wav, by Reitanna: https://freesound.org/s/264156/
+- distant creak3.wav, by Reitanna: https://freesound.org/s/264163/
+- Fumbling around in toolbox, by GreekIrish: https://freesound.org/s/265311/
+- distant creak6.wav, by Reitanna: https://freesound.org/s/323723/
+- distant creak5.wav, by Reitanna: https://freesound.org/s/323724/
+- PUNCH-BOXING-02.wav, by newagesoup: https://freesound.org/s/348243/
+- splitting an old tree trunk, close up, one single crack, H6.wav, by Bini_trns: https://freesound.org/s/354104/
+- splat2.ogg, by gprosser: https://freesound.org/s/361030/
+- grass footsteps fast.mp3, by DSOADigital: https://freesound.org/s/362249/
+- VSH-02-fist-slam-concrete wall-long.wav, by newagesoup: https://freesound.org/s/369075/
+- Chain pulley 750kg - Pulled down 1 short, by ldezem: https://freesound.org/s/386173/
+- Leg vise - Clang, by ldezem: https://freesound.org/s/386196/
+- Ratchet - Vlc - Tighten 1, by ldezem: https://freesound.org/s/386203/
+- Ratchet - Stahlwille - Tighten 4, by ldezem: https://freesound.org/s/386205/
+- Ratchet - Stahlwille - Tighten 1 short, by ldezem: https://freesound.org/s/386207/
+- Steel - Chain drop, by ldezem: https://freesound.org/s/386213/
+- Wood - Chopping 1 snappy, by ldezem: https://freesound.org/s/386224/
+- Wood - Steel on Wood 1, by ldezem: https://freesound.org/s/386226/
+- Scary old rusty gate squeaking, by ihitokage: https://freesound.org/s/394673/
+- Woosh 7, by ihitokage: https://freesound.org/s/395342/
+- Woosh 9, by ihitokage: https://freesound.org/s/395353/
+- Bone break/crack 4, by ihitokage: https://freesound.org/s/395423/
+- Wolf howl, by NaturesTemper: https://freesound.org/s/398430/
+- Engine, motor (loopable), by Dominik_W: https://freesound.org/s/398675/
+- owl.wav, by Anthousai: https://freesound.org/s/398734/
+- wrench 02.wav, by Anthousai: https://freesound.org/s/399011/
+- wolf1.wav, by genel: https://freesound.org/s/399184/
+- wolf 2.wav, by genel: https://freesound.org/s/399186/
+- cemeterygate16.aif, by celadon_noise: https://freesound.org/s/399449/
+- cemeterygate3.aif, by celadon_noise: https://freesound.org/s/399453/
+- thud_me.wav, by opriema: https://freesound.org/s/400188/
+- Winter Winds, by UrsaDaBear: https://freesound.org/s/400992/
+- Simple Swoosh_28.wav, by s-cheremisinov: https://freesound.org/s/402203/
+- Simple Swoosh_27.wav, by s-cheremisinov: https://freesound.org/s/402204/
+- Simple Swoosh_30.wav, by s-cheremisinov: https://freesound.org/s/402209/
+- Simple Swoosh_04.wav, by s-cheremisinov: https://freesound.org/s/402238/
+- splatter.wav, by MattLeschuck: https://freesound.org/s/402402/
+- Door closing.wav, by cosmodust: https://freesound.org/s/402523/
+- WoodType_1_Footstep_LeatherBoot.wav, by monte32: https://freesound.org/s/405112/
+- WoodType_1_Footstep_Sneakers.wav, by monte32: https://freesound.org/s/405114/
+- Autumn leaves falling on forest floor, fly nearby, by Mjeno: https://freesound.org/s/405139/
+- Autumn leaves falling on forest floor, moderate wind (loopable), by Mjeno: https://freesound.org/s/405140/
+- found matress hit.wav, by apinasaundi: https://freesound.org/s/405705/
+- hit - wooden 03.wav, by Anthousai: https://freesound.org/s/406271/
+- running in grass, by ETM654: https://freesound.org/s/411148/
+- Fist Hitting Hand, by Timmeh515: https://freesound.org/s/413292/
+- Clock ticking.wav, by ZoeVixen: https://freesound.org/s/417593/
+- crow call Field recording with zoom h2n, by Garuda1982: https://freesound.org/s/418181/
+- Chopping wood.wav, by 14FPanskaSilovsky_Petr: https://freesound.org/s/419928/
+- Back door slam.flac, by vacuumfan7072: https://freesound.org/s/421478/
+- Footsteps_Forest_2.wav, by KieranKeegan: https://freesound.org/s/422739/
+- Footsteps_Forest_4.wav, by KieranKeegan: https://freesound.org/s/422745/
+- Footsteps_Dirt_02.wav, by IPaddeh: https://freesound.org/s/422854/
+- WindWhistle2.wav, by ciaranm758: https://freesound.org/s/422865/
+- WindWhistle1.wav, by ciaranm758: https://freesound.org/s/422866/
+- Churchbell 1, by derjuli: https://freesound.org/s/426217/
+- Scared Breathing 2.flac, by TheCurlyOne: https://freesound.org/s/434548/
+
 ## The rooms in the menu (img/rooms)
-Rendered by us from models and materials by Poly Haven (polyhaven.com), CC0.
+Rendered by us from models and materials by Poly Haven (polyhaven.com), CC0. So are the ground, grass, trees, walls and props of Granny's House (tools/maps).
 
 ## Menu lettering
 Oswald by The Oswald Project Authors (github.com/googlefonts/OswaldFont), SIL Open Font License 1.1.

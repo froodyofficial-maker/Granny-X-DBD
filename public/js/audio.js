@@ -3,8 +3,10 @@
 import { b64buf } from './heavy.js';
 const MOB = typeof document !== 'undefined' && (document.documentElement.classList.contains('mobile') || window.__forceTouch || matchMedia('(pointer: coarse)').matches);
 // how far things carry: [full level up to, silent beyond] in metres
-const RANGE = { def: [4, 45], swing: [4, 30], hit: [5, 60], hitdown: [6, 75], scream_f: [7, 75], scream_m: [7, 75], hurt_f: [4, 40], hurt_m: [4, 40], genfail: [8, 95], gen: [10, 140], drop: [6, 70], break: [6, 60], vault: [3, 18], vaultfast: [4, 48], stun: [6, 55], chest: [4, 30], kick: [6, 55], caged: [8, 120], chain: [5, 50], gateopen: [10, 140],
+const RANGE = { def: [4, 45], board: [2.5, 22], step_dirt: [2.5, 20], owl: [20, 160], wolf: [30, 220], bell: [40, 260], gate: [14, 90], branch: [10, 70], swing: [4, 30], hit: [5, 60], hitdown: [6, 75], scream_f: [7, 75], scream_m: [7, 75], hurt_f: [4, 40], hurt_m: [4, 40], genfail: [8, 95], gen: [10, 140], drop: [6, 70], break: [6, 60], vault: [3, 18], vaultfast: [4, 48], stun: [6, 55], chest: [4, 30], kick: [6, 55], caged: [8, 120], chain: [5, 50], gateopen: [10, 140],
   thunk: [4, 40], thud: [4, 40], roar: [8, 80], screech: [6, 60], step_grass: [2.5, 20], step_stone: [2.5, 24], step_wood: [2.5, 24], step_snow: [2.5, 22], caw: [6, 70], flap: [3, 30], shotgun: [12, 130], trap: [6, 60], laugh: [8, 60], chainsaw: [7, 60], grunt: [3, 25], pickup: [4, 45], creak: [6, 45], metal: [7, 60], chant: [7, 60], gasp: [2, 14], card: [3, 30] };
+// what you hear now and then and can't place
+const ODD_IN = ['creak', 'creak', 'board', 'board', 'creak', 'metal', 'chant', 'branch', 'wolf', 'owl'], ODD_OUT = ['owl', 'owl', 'branch', 'branch', 'gate', 'gate', 'caw', 'wolf', 'bell', 'creak', 'metal', 'chant'];
 // the sound bank: decoded once, in the background, most-needed first (phones: at half the sample rate, two takes each)
 let BANK = null, bankP = null;
 const ORDER = ['click', 'hover', 'back', 'reward', 'heart', 'step_grass', 'step_wood', 'hit', 'swing', 'chase', 'amb_night'];
@@ -156,7 +158,7 @@ export class Sound {
       case 'pickup': this.one('pickup', x, z, { vol }); if (P) voice('hurt', 0.15); return;
       case 'fade': n = opt.on ? 'fadeon' : 'fadeoff'; break;
       case 'vault': n = opt.fast ? 'vaultfast' : 'vault'; break;
-      case 'step': n = 'step_' + (opt.surf || 'grass'); vol = (opt.vol || 0.25) * 4 * (opt.run ? 1.25 : 0.8); break;
+      case 'step': n = 'step_' + (opt.surf || 'grass'); vol = (opt.vol || 0.25) * 4 * (opt.run ? 1.25 : 0.8); if (opt.surf === 'wood' && Math.random() < 0.13) this.one('board', x, z, { vol: vol * 0.8, rate: rate * (0.9 + Math.random() * 0.2), delay: 0.03 }); break;
       case 'shotgun': this.one('shotgun', x, z, { vol }); this.one('rack', x, z, { vol, delay: 0.75 }); return;
       case 'whisper': rate = P ? Math.max(0.75, Math.min(1.25, P)) : 1; break;
       case 'roar': case 'grunt': case 'throw': case 'snuff': rate = P ? Math.max(0.8, Math.min(1.3, P)) : 1; break;
@@ -196,19 +198,31 @@ export class Sound {
     const c = this.ctx, src = c.createBufferSource(); src.buffer = it.b; src.loop = true; src.loopStart = it.a; src.loopEnd = it.z;
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 20000; const g = c.createGain(); g.gain.value = 0; src.connect(f); f.connect(g);
     let pan = null; if (dest === 'pan') { pan = c.createStereoPanner(); g.connect(pan); pan.connect(this.sfx); } else g.connect(dest || this.musicBus);
-    src.start(0, it.a + Math.random() * (it.z - it.a)); return (this.loops[name] = { g, f, pan });
+    src.start(0, it.a + Math.random() * (it.z - it.a)); return (this.loops[name] = { g, f, pan, src });
   }
   fadeTo(name, v, tc = 1, dest) { const L = v > 0.0005 ? this.loop(name, dest) : this.loops[name]; if (L) L.g.gain.setTargetAtTime(v, this.ctx.currentTime, tc); return L; }
   // the night around you: wind and crickets (snow: just wind), the house's own air inside, a low drone under everything,
   // and now and then something you can't place
   ambience(on, o = {}) {
     if (!this.ok) return; this.ambOn = on; const inn = on && this.isIn, out = o.snow ? 'amb_snow' : 'amb_night', other = o.snow ? 'amb_night' : 'amb_snow';
-    const L = this.fadeTo(out, on ? (inn ? 0.35 : 1) : 0, 1.2); if (L) L.f.frequency.setTargetAtTime(inn ? 500 : 18000, this.ctx.currentTime, 0.4);
-    this.fadeTo(other, 0, 1); this.fadeTo('amb_house', inn ? 1 : 0, 1.4); this.fadeTo('drone', on ? 0.8 : 0, 3);
+    // (2.0: the air goes with the effects volume, not the music's, and round the squeezer: loud hits don't suck the wind out)
+    const air = this.air ||= (() => { const g = this.ctx.createGain(); g.connect(this.master); return g; })();
+    const L = this.fadeTo(out, on ? (inn ? 0.3 : 1) : 0, 1.2, air); if (L) L.f.frequency.setTargetAtTime(inn ? 480 : 18000, this.ctx.currentTime, 0.4);
+    this.fadeTo(other, 0, 1, air); this.fadeTo('amb_house', inn ? 1 : 0, 1.4, air); this.fadeTo('drone', on ? 0.55 : 0, 3);
     const t = this.ctx.currentTime; if (!on) { this.nextOdd = 0; return; }
-    if (!this.nextOdd) this.nextOdd = t + 12 + Math.random() * 12;
-    if (t > this.nextOdd) { this.nextOdd = t + 14 + Math.random() * 26; const a = Math.random() * 6.283, d = 12 + Math.random() * 14, k = inn ? ['creak', 'creak', 'creak', 'metal', 'chant'] : ['metal', 'creak', 'caw', 'chant', 'metal']; this.one(k[Math.floor(Math.random() * k.length)], this.lx + Math.cos(a) * d, this.lz + Math.sin(a) * d, { vol: 1.3 }); }
+    if (!this.nextOdd) this.nextOdd = t + 8 + Math.random() * 10;
+    if (t > this.nextOdd) {
+      this.nextOdd = t + 11 + Math.random() * 22; const k = (inn ? ODD_IN : ODD_OUT).filter(n => n !== this.lastOdd && BANK && BANK.clips[n]); if (!k.length) return;
+      const n = this.lastOdd = k[Math.floor(Math.random() * k.length)], far = n === 'owl' || n === 'wolf' || n === 'bell', a = Math.random() * 6.283, d = far ? 26 + Math.random() * 30 : inn ? 6 + Math.random() * 9 : 13 + Math.random() * 14, oc = this.occ; if (far) this.occ = null;
+      this.one(n, this.lx + Math.cos(a) * d, this.lz + Math.sin(a) * d, { vol: far ? (inn ? 0.45 : 1) : 1.1 }); this.occ = oc;
+    }
   }
+  // something that goes on sounding in one place (the clock in the hall)
+  spot(name, x, z, vol, ref = 2, max = 16) {
+    if (!this.ok) return; const s = vol > 0 ? this.spatial(x, z, ref, max) : null, w = s && this.occ ? this.occ(x, z) : 0, L = this.fadeTo(name, s ? s.g * vol * (1 - w * 0.55) : 0, 0.25, 'pan'); if (L && s) { L.pan.pan.setTargetAtTime(s.pan * 0.8, this.ctx.currentTime, 0.12); L.f.frequency.setTargetAtTime(w > 0.2 ? 900 : 9000, this.ctx.currentTime, 0.2); }
+  }
+  // your own breath: hurt, or with her right behind you
+  breath(v, high) { if (!this.ok) return; const L = this.fadeTo('pant', v, v > 0 ? 0.8 : 1.6, this.sfx); if (L && L.src) L.src.playbackRate.setTargetAtTime((high ? 1.04 : 0.88) + v * 0.12, this.ctx.currentTime, 0.5); }
   // terror radius: the heart (faster and harder the closer it is) and the chase music; a hit of brass when a chase starts
   terror(intensity, chase) {
     if (!this.ok) return;

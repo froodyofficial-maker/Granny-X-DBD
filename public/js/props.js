@@ -15,6 +15,6 @@ export function loadProps(lite) {
 export const propGeo = (n, k = 'body') => X && X.geo[n] && X.geo[n][k];
 export function propMat(n) {
   if (!X) return null; const key = n + LITE; if (mats[key]) return mats[key]; const I = X.img;
-  return mats[key] = LITE ? new THREE.MeshLambertMaterial({ map: I[n], color: new THREE.Color(1.15, 1.1, 1.02) }) : new THREE.MeshStandardMaterial({ map: I[n], normalMap: I[n + '_n'], roughnessMap: I[n + '_a'], metalnessMap: I[n + '_a'], roughness: 1, metalness: .55, envMapIntensity: .7 });
+  return mats[key] = LITE ? new THREE.MeshLambertMaterial({ map: I[n], color: new THREE.Color(1.15, 1.1, 1.02) }) : new THREE.MeshStandardMaterial({ map: I[n], normalMap: I[n + '_n'], roughnessMap: I[n + '_a'], metalnessMap: I[n + '_a'], roughness: 1, metalness: n === 'statue' ? 0 : .55, envMapIntensity: .7 });
 }
 export function prop(n) { const g = new THREE.Group(), m = propMat(n); if (!m) return null; for (const k of ['body', 'lid']) if (X.geo[n][k]) { const o = new THREE.Mesh(X.geo[n][k], m); o.name = k; o.castShadow = o.receiveShadow = true; g.add(o); } return g; }

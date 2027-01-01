@@ -516,7 +516,7 @@ export const NEWSLETTER = '';
 export const PLAY_K = ['granny', 'grandpa', 'slendrina', 'angeline', 'nosferatu', 'father'].filter(k => !KILLERS[k].from || nowMs() >= KILLERS[k].from), PLAY_S = ['mara', 'eli', 'june', 'tomas'];
 export const playable = c => PLAY_K.includes(c) || PLAY_S.includes(c);
 export const DISCORD = 'https://discord.gg/WXvAJ2sgVP';
-export const VERSION = '1.9.1';
+export const VERSION = '2.0.0';
 // 1.5.3: collectables. Each one may turn up somewhere on the map at the start of a match (its chance), lying in a random
 // spot; whoever walks over it first keeps it (it counts on their profile, can be shown in 3D, and goes on the leaderboard).
 // glb: a model in public/models; else made in code (collect.js)
@@ -532,6 +532,16 @@ export const RARITY = { common: '#b8b0a4', uncommon: '#6fcf6a', rare: '#5aa7ff',
 // Inbox entries with `email: true` are big updates: they are emailed to newsletter subscribers
 // automatically (tools/email-updates.mjs). Small tweaks leave it out and are never mailed.
 export const INBOX = [
+  {
+    id: 'gdbd200', version: '2.0.0', date: '1 Jan 2027', title: "Granny's House, rebuilt", tag: 'Update',
+    body: [
+      "Granny's House is new inside and out: real wood, brick and wallpaper, warm lamps and cold moonlight.",
+      'The garden has grown over. Long grass that bends as you run through it, a stone path to the door, an old wall, a forest behind it, a well, and a few graves.',
+      'New menus: the camera stands inside her house.',
+      'New sounds all over: the wind in the trees, creaking boards, a clock in the hall, your own breath when she is close, and heavier hits.',
+      "Only Granny's House is open for now. The other maps are being rebuilt the same way.",
+    ],
+  },
   {
     id: 'gdbd191', version: '1.9.1', date: '31 Dec 2026', title: 'New menus', tag: 'Update',
     body: [
