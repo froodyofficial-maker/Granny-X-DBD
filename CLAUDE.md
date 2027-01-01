@@ -241,6 +241,7 @@ Devlog banner "ANGELINE · SLENDRINA'S MOTHER IS HERE" rendered in-engine.
     camera as the live characters, so it can drift/push/pan (`setShift` = lens shift), a marched moon beam, dust, candle flicker. hall = killers + title, cellar = survivors.
   - `tools/rooms/`: `fetch.py` (Poly Haven, CC0) -> `PH=<dir> python3 hall.py out.png 1152 110` (Blender's bpy from pip; writes out_d.png too), then
     `convert out.png -quality 86 public/img/rooms/hall.webp` and the depth at 360 px. common.py has the materials (box-mapped, AO grime, damp), mouldings, webs.
+- Maps in 2.0 (Granny's House done, the others still old): `tools/maps/granny.py` (geo / bake RES SPP / pack -> `public/models/granny_house.bin`, drawn by `house.js`; PC uses baked light plus the real moon, phones only baked light), `tools/maps/props.py` -> `props.bin` (`props.js`: chest, generator, lamp, boulder...), `scans.js` (single scanned pictures in `img/rooms`), `walls.js` (board, brick and stone walls with the old boxes' footprint). Collision never changed. Check with `tools/test/maptour.mjs`. The loading screen still uses the old house model. Midnight City's event ended on 1 Dec 2026, so it is not in the map list.
   - NEXT: the maps the same way (scanned materials, Cycles-baked moonlight as lightmaps, real buildings instead of box walls), Granny's House first, then the HUD
     in the same lettering, then in-match characters/animation.
 - 1.9.1 "new menus" (APK VC 39, exe unpackDirName GrannyxDBD-1.9.1; next APK is VC 40): `menuui.js` + the "1.9.1 front end" block at the end of
