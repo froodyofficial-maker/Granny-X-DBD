@@ -19,6 +19,7 @@ import { HUMANS, loadHuman, humanReady } from './human.js';
 import { loadSlappy, slappyReady } from './slappyGlb.js';
 import { loadStatic } from './glbModels.js';
 import { loadScene, sceneReady } from './sceneGlb.js';
+import { loadHouse, houseReady } from './house.js';
 import { loadGranny, grannyReady, onGrannyReady, loadGrandpa, loadSpiderMom, loadSlendrina, slendrinaReady, grandpaReady, loadAngeline, angelineReady, loadNosferatu, nosferatuReady, loadChild, childReady, loadSkinModel, skinModelReady, loadFather } from './grannyGlb.js';
 import { SnapWriter, SnapReader, Track } from './snap.js';
 import { MAP_NAMES, BIG_MAPS, REGULAR_MAPS } from './themes.js';
@@ -244,7 +245,7 @@ function startBG() {
 }
 // Granny x DBD only needs Granny, Grandpa, Spider Mom, her house and the survivors' items
 loadStatic('beartrap'); loadStatic('taser');
-loadScene('granny_map'); loadScene('granny1_map'); loadScene('forest_map');
+loadHouse('granny_house', settings.quality === 'low' || settings.quality === 'potato'); loadScene('granny1_map'); loadScene('forest_map'); // (2.0: house.js)
 // an outfit's own model finished loading: redraw anything showing that character
 addEventListener('gdbd-skin', e => {
   const c = e.detail.char; forgetArt(c);
@@ -284,7 +285,8 @@ async function waitForModels(need) {
   if (need && need.map === 'xmas') { loading(true, 'Mistletoe Lane is very quiet tonight…'); await Promise.race([Promise.all([...['civ1', 'civ2', 'civ3', 'civ4'].map(loadHuman), loadSkinModel('victim_car')]), new Promise(r => setTimeout(r, 25000))]); } // 1.9.0
   // the Granny's House scenery (a big model) must be in before any match can use the map
   // (1.4.4: only the scenery of the map being played; the others keep loading in the background)
-  const SCN = { granny: 'granny_map', granny1: 'granny1_map', forest: 'forest_map' }, scenes = need && need.map ? [SCN[need.map]].filter(Boolean) : Object.values(SCN);
+  if ((!need || !need.map || need.map === 'granny') && !houseReady('granny_house')) { loading(true, 'Unlocking Granny\'s front door…'); await Promise.race([loadHouse('granny_house', settings.quality === 'low' || settings.quality === 'potato').then(h => h || loadScene('granny_map')), new Promise(r => setTimeout(r, 25000))]); }
+  const SCN = { granny1: 'granny1_map', forest: 'forest_map' }, scenes = need && need.map ? [SCN[need.map]].filter(Boolean) : Object.values(SCN);
   if (scenes.some(n => !sceneReady(n))) { loading(true, 'Unlocking Granny\'s front door…'); await Promise.race([Promise.all(scenes.map(loadScene)), new Promise(r => setTimeout(r, 25000))]); }
   // Granny and her granddaughter, when she's in the match
   // (1.4.4: only the killers in the match)

@@ -28,6 +28,8 @@ export function setTheme(settings, id) {
 }
 // the one-time switch to the Christmas theme (themes bought before stay owned)
 export function xmasMigrate(settings, profile) {
+  // 2.0: Christmas is over: back to the plain look once (the theme stays owned and can be put on again)
+  if (nowMs() >= Date.UTC(2027, 0, 1)) { if (profile.xmasOff) return false; (profile.themes ||= {}).xmas = true; if (profile.xmasSet && settings.theme === 'xmas') setTheme(settings, 'none'); profile.xmasSet = profile.xmasOff = 1; return true; }
   if (profile.xmasSet || nowMs() < XMAS_FROM) return false;
   (profile.themes ||= {}).xmas = true;
   if (ownsViTheme(profile)) profile.themes.vi = true;

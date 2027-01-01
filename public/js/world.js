@@ -8,6 +8,8 @@ import { buildForest } from './forestworld.js';
 import { buildCity } from './cityworld.js';
 import { rng, barBox } from './map.js';
 import { tex } from './textures.js';
+import { makeHouse } from './house.js';
+import { woodWall, brickWall, stoneWall } from './walls.js';
 import { photoGround } from './pbr.js';
 import { buildMeatWorld, updateMeatLights } from './meatworld.js';
 import { LOOK, cypressGeos, snowify, buildThemeExtras, updateThemeFx } from './themeworld.js';
@@ -71,6 +73,12 @@ function winterize(L) {
     ground: [0xc4cedc, 0xd8e0ec, 0x8e9098, 0x6c6a6a, 0xaab2c0, 0xb6bfcc], groundTex: S.groundTex, snowcaps: true, trees: L.trees === 'pine' ? 'snowpine' : L.trees,
     bush: 0xaab6c4, grass: 0, grassTint: 0xa8b0a0, groundFog: 0xb8c8e0, groundFogK: Math.max(1.2, L.groundFogK * 0.9), particles: 'snow', winter: true };
 }
+// plants are cards seen from both sides: three.js turns the normal round on the far side, which made half of them black
+const bothLit = m => { const old = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { old && old.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }; m.customProgramCacheKey = () => 'both' + (old ? old.toString().length : 0); return m; };
+const scans = {};
+const scanGround = () => scan('ground', 92);
+// (2.0: phones get the scanned surfaces too, one picture each with the relief painted in; computers have the full scans, pbr.js)
+function scan(n, rep = 1) { if (scans[n]) return scans[n]; const i = new Image(), t = scans[n] = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; i.onload = () => { t.image = i; t.needsUpdate = true; }; i.src = (window.__ROOMIMG && window.__ROOMIMG[n]) || (document.querySelector('script[type=importmap]') ? '' : 'public/') + 'img/rooms/' + n + '.webp'; return t; }
 export function buildWorld(M, quality = 'medium') {
   const HF = M.half || HALF;
   if (M.indoor) return buildMeatWorld(M, quality);
@@ -108,6 +116,7 @@ export function buildWorld(M, quality = 'medium') {
     hemi.intensity *= 0.75; W.amb.intensity *= 0.55; moon.intensity *= 1.45; fill.intensity *= 1.5;
     // 1.6.0: a low moon (long shadows, lit edges on walls and trunks), cooler and brighter, and less flat fill
     hemi.intensity *= 0.8; W.amb.intensity *= 0.7; moon.intensity *= 1.3; moon.color.lerp(new THREE.Color(0x9fbaff), 0.35);
+    if (M.map === 'granny' && !LK.winter) { hemi.intensity *= 1.7; W.amb.intensity *= 2.2; } // (2.0: shaded walls keep their detail; the house itself has its own baked light)
   }
 
   // ---------- sky: gradient, stars, moon with halo, drifting clouds ----------
@@ -182,23 +191,24 @@ export function buildWorld(M, quality = 'medium') {
   gGeo.setAttribute('color', new THREE.BufferAttribute(gcol, 3));
   gGeo.setAttribute('pathK', new THREE.BufferAttribute(gpk, 1));
   const gt = tex(LK.groundTex);
-  const groundMat = lite ? new THREE.MeshLambertMaterial({ map: gt.map, vertexColors: true })
+  const scanG = lite && !LK.winter && !LK.snowcaps && M.map !== 'city' ? scanGround() : null; if (scanG) for (let i = 0; i < gcol.length; i += 3) { const m = (gcol[i] + gcol[i + 1] + gcol[i + 2]) / 3, k = .35 + m * 3.2; for (let c = 0; c < 3; c++) gcol[i + c] = k * (.78 + .22 * gcol[i + c] / Math.max(.01, m)); } // (2.0: phones too stand on a scanned ground)
+  const groundMat = scanG ? new THREE.MeshLambertMaterial({ map: scanG, vertexColors: true }) : lite ? new THREE.MeshLambertMaterial({ map: gt.map, vertexColors: true })
     : new THREE.MeshLambertMaterial({ map: gt.map, normalMap: gt.normalMap, normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true });
   const ground = new THREE.Mesh(gGeo, groundMat);
   ground.receiveShadow = true;
   scene.add(ground);
   // realistic look: real scanned forest floor / mud / snow with trails worn into it
-  if (!lite && realistic()) photoGround(ground, LK.winter ? 'snow' : LOOK[M.map] ? M.map : 'woods', LK.snowcaps ? 0.5 : 0.62, M.map === 'marsh' ? 0.8 : 0.25);
+  if (!lite && realistic()) photoGround(ground, LK.winter ? 'snow' : LOOK[M.map] ? M.map : 'woods', LK.snowcaps ? 0.5 : 0.62, M.map === 'marsh' || (M.map === 'granny' && !LK.winter) ? 0.8 : 0.25);
   W.ground = ground;
   W.paths = paths;
 
   // ---------- static boxes: merged per material, weathered with moss & grime at the base ----------
   const groups = {};
   const styleMat = {
-    brick: () => mat(0xc0aca4, { map: 'brick', rough: 0.95, uvm: 1.6, tint: 0 }), wood: () => mat(0xb09a80, { map: 'wood', rough: 0.95, tint: 0 }),
+    brick: () => mat(0xc0aca4, { map: 'brick', rough: 0.95, uvm: 1.6, tint: 0 }), wood: () => mat(0xb09a80, { map: 'wood', photo: !lite && M.map !== 'city' && M.map !== 'xmas' ? false : undefined, rough: 0.95, tint: 0 }),
     stone: () => mat(0xb4b0a6, { map: 'stone', rough: 0.95, uvm: 1.15, tint: 0 }), metal: () => mat(0x8a8a88, { map: 'metal', metal: 0.4, rough: 0.6, tint: 0 }),
     hay: () => mat(0xc0a060, { map: 'hay', rough: 1 }), dark: () => mat(0x7a6a5a, { map: 'wood', photo: 'dark', rough: 1, tint: 0.15 }),
-    boards: () => mat(0xa8a898, { map: 'boards', rough: 0.95, tint: 0 }), rail: () => mat(0x6a5a48, { map: 'wood', rough: 0.95, tint: 0.3 }), hull: () => mat(0x6a5440, { map: 'boards', rough: 0.9, tint: 0.3 }),
+    boards: () => mat(0xa8a898, { map: 'boards', photo: !lite && M.map !== 'city' && M.map !== 'xmas' ? false : undefined, rough: 0.95, tint: 0 }), rail: () => mat(0x6a5a48, { map: 'wood', rough: 0.95, tint: 0.3 }), hull: () => mat(0x6a5440, { map: 'boards', rough: 0.9, tint: 0.3 }),
     canvas: () => mat(0xffffff, { map: 'canvas', rough: 0.95 }), booth: () => mat(0x5a8a8a, { map: 'wood', rough: 0.85, tint: 0.65 }), fence: () => mat(0x8a8a88, { map: 'metal', photo: 'paint', metal: 0.5, rough: 0.5, tint: 0.15 }),
     trailer: () => mat(0xd8d0c0, { map: 'metal', photo: 'paint', metal: 0.3, rough: 0.6, tint: 0.3 }), truck: () => mat(0x7a1e14, { map: 'metal', metal: 0.4, rough: 0.55, tint: 0.75 }), logs: () => mat(0xc0a080, { map: 'logs', rough: 0.95, tint: 0 }),
     snowcap: () => mat(0xf0f4ff, { map: 'snow', rough: 0.8, tint: 0 }),
@@ -222,7 +232,10 @@ export function buildWorld(M, quality = 'medium') {
       continue;
     }
     const key = b.kind === 'crate' ? 'wood' : b.kind === 'hay' ? 'hay' : b.kind === 'sill' ? b.style : b.style || 'stone';
-    if (b.kind === 'sill') { addBox(key, b, 0, b.h, b.hx, b.hz, tileOf(key)); addBox('dark', { x: b.x, z: b.z }, b.h, b.h + 0.07, b.hx + 0.05, b.hz + 0.05); continue; }
+    if (b.kind === 'sill') { const ms = key === 'wood' || key === 'boards' ? woodWall : key === 'brick' ? brickWall : key === 'stone' ? stoneWall : null; if (ms) (groups[key] ||= []).push(...ms(b, b.h, R, lite)); else addBox(key, b, 0, b.h, b.hx, b.hz, tileOf(key)); addBox('dark', { x: b.x, z: b.z }, b.h, b.h + 0.07, b.hx + 0.05, b.hz + 0.05); continue; }
+    // (2.0: built walls instead of boxes, walls.js)
+    const thin = Math.min(b.hx, b.hz) < .5 && b.h > .6, mk = b.kind === 'wall' && thin && (key === 'wood' || key === 'boards') ? woodWall : b.kind === 'wall' && thin && key === 'brick' ? brickWall : (b.kind === 'wall' || b.kind === 'stone') && key === 'stone' && b.h < 5 ? stoneWall : null;
+    if (mk) { (groups[key] ||= []).push(...mk(b, b.h, R, lite)); if (LK.snowcaps) addBox('snowcap', { x: b.x, z: b.z }, b.h, b.h + 0.1, b.hx + 0.05, b.hz + 0.05, 2); continue; }
     addBox(key, b, 0, b.h, b.hx, b.hz, b.kind === 'boundary' ? 2.4 : tileOf(key));
     if (b.kind === 'boundary') { addBox('stone', { x: b.x, z: b.z }, b.h, b.h + 0.25, b.hx + 0.12, b.hz + 0.12); continue; }
     if (LK.snowcaps && (b.kind === 'wall' || b.kind === 'sill' || b.kind === 'logpile' || b.kind === 'stone' || b.kind === 'truck' || b.kind === 'crate')) addBox('snowcap', { x: b.x, z: b.z }, b.h, b.h + 0.12, b.hx + 0.06, b.hz + 0.06, 2);
@@ -243,15 +256,19 @@ export function buildWorld(M, quality = 'medium') {
   const moss = new THREE.Color(0x3e4a2a), grime = new THREE.Color(0x4a4034);
   for (const key in groups) {
     const material = key === 'bark' ? mat(0x6a5a4a, { map: 'bark', photo: 'deadbark', uvm: [1.6, 3], tint: 0 }) : (styleMat[key] || styleMat.stone)();
+    if (!lite && (key === 'wood' || key === 'boards') && M.map !== 'city' && M.map !== 'xmas') { material.map = scan('w_wood'); material.color.setHex(0xd8d4cc); material.userData.keepMap = true; }
+    if (lite) { const sn = { wood: 'w_wood', boards: 'w_wood', dark: 'w_wood', rail: 'w_wood', brick: 'w_brick', stone: 'w_stone', bark: null }[key]; if (sn) { material.map = scan(sn); material.color.setHex(0xffffff); material.needsUpdate = true; } }
     const geo = mergeGeos(groups[key]);
+    if (geo.attributes.color) geo.userData.tone = geo.attributes.color.array.slice();
     if (key !== 'hay' && key !== 'bark') {
       // vertex colors: moss & grime creeping up from the ground, streaks of damp
       const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
         const streak = 0.5 + 0.5 * Math.sin(x * 2.3 + z * 1.7) * Math.sin(x * 0.7 - z * 1.1);
-        c.setRGB(1, 1, 1).lerp(key === 'stone' || key === 'brick' ? moss : grime, (1 - sstep(0, 1.3 + streak * 0.8, y)) * 0.75);
+        c.setRGB(1, 1, 1).lerp(key === 'stone' || key === 'brick' ? moss : grime, (1 - sstep(0, 1.3 + streak * 0.8, y)) * (geo.userData.tone ? 0.5 : 0.75));
         const d = 0.85 + streak * 0.15;
+        if (geo.userData.tone) { c.r *= geo.userData.tone[i * 3]; c.g *= geo.userData.tone[i * 3 + 1]; c.b *= geo.userData.tone[i * 3 + 2]; }
         col[i * 3] = c.r * d; col[i * 3 + 1] = c.g * d; col[i * 3 + 2] = c.b * d;
       }
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -334,12 +351,18 @@ export function buildWorld(M, quality = 'medium') {
   };
   const nBush = Math.round((quality === 'potato' ? 0 : quality === 'low' ? 60 : quality === 'medium' ? 160 : 260) * LK.bushes);
   if (nBush) {
+    const list = scatter(nBush, 0.9), outer = scatter(Math.floor(nBush * 0.6), 0, false);
+    if (!LK.winter && LK.trees !== 'snowpine') { // (2.0: scanned shrubs, three crossed cards each)
+      const pg = new THREE.PlaneGeometry(1.9, 1.9); pg.translate(0, .93, 0); const bg = mergeGeos([0, 1.05, 2.1].map(a => ({ geo: pg, matrix: new THREE.Matrix4().makeRotationY(a) }))), bn = bg.attributes.normal; for (let i = 0; i < bn.count; i++) bn.setXYZ(i, 0, .92, .38);
+      const bm = lite ? new THREE.MeshLambertMaterial({ map: scan('g_bush'), alphaTest: .4, side: THREE.DoubleSide, color: 0xb4b2a4 }) : new THREE.MeshStandardMaterial({ map: scan('g_bush'), alphaTest: .34, side: THREE.DoubleSide, color: 0xa8a698, roughness: .95, envMapIntensity: .2 }); bothLit(bm);
+      inst(bg, bm, list, t => new THREE.Vector3(t.s * .8, t.s * (.55 + (Math.abs(t.x * 7.3) % 1) * .35), t.s * .8), false); inst(bg, bm, outer, t => new THREE.Vector3(t.s * 1.3, t.s * 1.1, t.s * 1.3), false);
+    } else {
     const nt = tex('needles').map, bw = !!LK.winter || LK.trees === 'snowpine', bushM = lite ? new THREE.MeshLambertMaterial({ map: nt, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, color: new THREE.Color(2.2, 2.2, 2.2) }) : new THREE.MeshStandardMaterial({ map: nt, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95 }); bushM.envMapIntensity = 0.3;
     const deadBushM = bushM;
-    const list = scatter(nBush, 0.9), outer = scatter(Math.floor(nBush * 0.6), 0, false);
     inst(bushGeo(1, bw), bushM, list.filter((_, i) => i % 3 !== 0), t => new THREE.Vector3(t.s, t.s * 0.8, t.s), false);
     inst(bushGeo(2, bw, true), deadBushM, list.filter((_, i) => i % 3 === 0), t => new THREE.Vector3(t.s * 0.8, t.s * 0.6, t.s * 0.8), false);
     inst(bushGeo(3, bw), bushM, outer, t => new THREE.Vector3(t.s * 1.4, t.s * 1.1, t.s * 1.4), false);
+    }
     const pebbles = scatter(nBush * 2, 0.3).map(t => ({ ...t, s: R.range(0.08, 0.22) }));
     inst(rockGeo(5), rockM, pebbles, t => new THREE.Vector3(t.s, t.s * 0.7, t.s), false);
     const logs = scatter(Math.floor(nBush / 20), 2).map(t => ({ ...t, y: 0.18 }));
@@ -351,14 +374,15 @@ export function buildWorld(M, quality = 'medium') {
   if (q.grass && LK.grass > 0) {
     const gq = [];
     const real = !lite && realistic();
-    const plane = real ? new THREE.PlaneGeometry(0.7, 0.4, 1, 2) : new THREE.PlaneGeometry(0.7, 0.4); plane.translate(0, 0.2, 0); // (1.6.0: shorter)
+    // (2.0: dead grass from a scan, both on phones and computers)
+    const plane = real ? new THREE.PlaneGeometry(0.72, 0.56, 1, 2) : new THREE.PlaneGeometry(0.72, 0.56); plane.translate(0, 0.27, 0);
     for (const ry of real ? [0, Math.PI / 3, Math.PI * 2 / 3] : [0, Math.PI / 2]) gq.push({ geo: plane, matrix: new THREE.Matrix4().makeRotationY(ry) });
     const ggeo = mergeGeos(gq);
     let gm;
     if (real) {
       // lit like the ground it grows from (normals up, so no black back faces), swaying in the wind
       const n = ggeo.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-      gm = new THREE.MeshStandardMaterial({ map: tex('grassr').map, alphaTest: 0.4, side: THREE.DoubleSide, color: LK.grassTint, roughness: 0.95 });
+      gm = new THREE.MeshStandardMaterial({ map: scan('g_grass'), alphaTest: 0.34, side: THREE.DoubleSide, color: 0xb8b4a4, roughness: 0.95 });
       gm.alphaToCoverage = !!q.msaa; // (soft blade edges with anti-aliasing)
       gm.envMapIntensity = 0.25;
       const T = W.grassT = { value: 0 };
@@ -375,7 +399,8 @@ export function buildWorld(M, quality = 'medium') {
             transformed.x += sway * 0.09 * position.y * position.y * 3.0;
             transformed.z += sway * 0.05 * position.y * position.y * 3.0;`);
       };
-    } else gm = new THREE.MeshLambertMaterial({ map: tex('grass').map, alphaTest: 0.45, side: THREE.DoubleSide, color: LK.grassTint });
+    } else { const n = ggeo.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); gm = new THREE.MeshLambertMaterial({ map: scan('g_grass'), alphaTest: 0.4, side: THREE.DoubleSide, color: 0xc8c4b4 }); }
+    bothLit(gm);
     const list = [];
     const nGrass = q.grass * LK.grass * (real ? 1.15 : 1);
     for (let i = 0; i < nGrass * 3 && list.length < nGrass; i++) {
@@ -394,7 +419,7 @@ export function buildWorld(M, quality = 'medium') {
     for (const cl of cells) {
       if (!cl.length) continue;
       const im = new THREE.InstancedMesh(ggeo, gm, cl.length);
-      cl.forEach((t, i) => { e.set(0, t.rot, 0); qq.setFromEuler(e); m.compose(new THREE.Vector3(t.x, 0, t.z), qq, new THREE.Vector3(t.s, t.s * R.range(0.75, 1.25), t.s)); im.setMatrixAt(i, m); im.setColorAt(i, real ? new THREE.Color().setHSL(0.17 + R() * 0.08, 0.28 + R() * 0.14, 0.42 + R() * 0.22) : new THREE.Color().setHSL(0.17 + R() * 0.08, 0.32, 0.36 + R() * 0.24)); });
+      cl.forEach((t, i) => { e.set(0, t.rot, 0); qq.setFromEuler(e); m.compose(new THREE.Vector3(t.x, 0, t.z), qq, new THREE.Vector3(t.s, t.s * R.range(0.75, 1.25), t.s)); im.setMatrixAt(i, m); im.setColorAt(i, real ? new THREE.Color().setHSL(0.11 + R() * 0.07, 0.08 + R() * 0.12, 0.42 + R() * 0.26) : new THREE.Color().setHSL(0.11 + R() * 0.07, 0.08 + R() * 0.1, 0.36 + R() * 0.3)); });
       im.computeBoundingSphere(); im.receiveShadow = true; im.name = 'grass';
       scene.add(im);
     }
@@ -440,7 +465,8 @@ export function buildWorld(M, quality = 'medium') {
 
   buildThemeExtras(W, M, quality, R);
   // a map with its own scenery model (Granny's House)
-  if (M.glbScene) { const o = cloneScene(M.glbScene, lite); if (o) { scene.add(o); W.glb = o; } }
+  // (2.0: rebuilt with scanned surfaces and baked light, house.js; the old model only if that isn't there)
+  if (M.glbScene) { const o = makeHouse(M.glbScene.replace('_map', '_house'), lite) || cloneScene(M.glbScene, lite); if (o) { scene.add(o); W.glb = o; } }
   if (M.forest) buildForest(W, M, lite);
   if (M.city) buildCity(W, M, quality);
   addInteractables(W, M);
