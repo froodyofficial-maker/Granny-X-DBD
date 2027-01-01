@@ -109,9 +109,9 @@ export function renderCup(el, profile, ctx) {
       : `<div><small>Your best</small><b>--:--.--</b><span>${st === 'live' ? `No time yet. ${c.runs ? '' : 'Your first win as a killer against bots sets one.'}` : 'You did not set a time.'}</span></div>`}
       ${st === 'live' ? '<button class="btn primary" id="cup-play">Play as Killer</button>' : ''}</div>
     <h4 class="cup-bt">Global leaderboard</h4>
-    <div class="cup-list">${sorted.length ? sorted.slice(0, 100).map(row).join('') : `<p class="hint">${st === 'soon' ? 'The board opens when the Tournament starts.' : 'Looking for times on the relays… Be the first one on the board!'}</p>`}</div>
+    <div class="cup-list">${sorted.length ? sorted.slice(0, 100).map(row).join('') : `<p class="hint">${st === 'soon' ? 'The board opens when the Tournament starts.' : 'No times yet.'}</p>`}</div>
     ${mine >= 100 ? `<div class="cup-list mine">${row(sorted[mine], mine)}</div>` : ''}
-    <p class="hint">${sorted.length} player${sorted.length === 1 ? '' : 's'} on the board. It updates live: the newest best time of every player, from every relay.</p>`;
+    <p class="hint">${sorted.length} player${sorted.length === 1 ? '' : 's'} on the board.</p>`;
   const cp = el.querySelector('#cup-copy'); if (cp) cp.onclick = () => { const t = claimCode(me, b); try { navigator.clipboard.writeText(t).then(() => ctx.toast('Claim code copied. Post it in the Discord!'), () => ctx.toast(t, 8000)); } catch { ctx.toast(t, 8000); } };
   const pl = el.querySelector('#cup-play'); if (pl) pl.onclick = () => ctx.play();
   clearInterval(tickT);

@@ -97,7 +97,7 @@ export function smearTexture() {
 // a blood shell for a weapon from 'base' to 'tip' (positions in the same space): open cylinder, slightly bigger than the weapon
 export function weaponBlood(base, tip, radius = 0.05) {
   const len = base.distanceTo(tip), g = new THREE.CylinderGeometry(radius, radius * 0.9, len, 14, 1, true);
-  const m = new THREE.MeshStandardMaterial({ map: smearTexture(), transparent: true, alphaTest: 0.08, roughness: 0.2, metalness: 0, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+  const m = new THREE.MeshStandardMaterial({ map: smearTexture(), color: 0x7a5050, transparent: true, alphaTest: 0.08, roughness: 0.3, envMapIntensity: 0.3, metalness: 0, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
   const mesh = new THREE.Mesh(g, m);
   mesh.position.copy(base).lerp(tip, 0.5);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tip.clone().sub(base).normalize());

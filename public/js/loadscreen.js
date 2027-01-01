@@ -15,22 +15,17 @@ import { KILLERS } from './config.js';
 
 const $ = id => document.getElementById(id);
 const TIPS = [
-  'Granny hears you. Walking is quieter than running, and crouching is quieter still.',
-  'Every hook gives a survivor a chance to be rescued. Stay close, but not too close.',
-  'Flashlights blind the killer for a moment: aim for the face.',
-  'Pallets and windows win chases. Do not waste them.',
-  'Spider Mom crawls between generators. If she sees you, Granny knows.',
-  "Grandpa's shotgun hits hardest from far away. Get close, or get behind something.",
-  'Grandpa hides bear traps in the grass. Watch where you run.',
-  "When Slendrina's eyes open, look away. The longer you stare, the worse it gets.",
-  'Slendrina can step through walls. A wall between you is not as safe as it looks.',
-  "Angeline's yellow eyes mark you. Step out of the light, sideways, fast.",
-  "Heard Angeline humming? You won't be running for a few seconds. Hide instead.",
-  'Nosferatu crouches before he leaps. When he drops low, break line of sight.',
-  'In the Forest, the trees are thin: loop the houses, the barn and the shelter, not the trunks.',
-  'Bleeding? Nosferatu can smell you from 26 metres. Heal up before you hide.',
-  "Granny's Old House is open: there is a generator inside.",
-  'Five generators power the exit gates. Work on them together to finish faster.',
+  'Granny hears running. Walk or crouch near her.',
+  'Aim the flashlight at the killer\'s face.',
+  'Spider Mom patrols the generators.',
+  'Grandpa\'s shotgun does more damage from far away.',
+  'Look for bear traps in the grass.',
+  'Look away when Slendrina opens her eyes.',
+  'Step sideways out of Angeline\'s light.',
+  'Nosferatu can track injured survivors within 26 metres.',
+  'Five generators power the exit gates.',
+  'Two survivors on one generator finish it faster.',
+  'A failed skill check can be heard across the map.',
 ];
 // the reel: who steps out, in what order, and what the card says
 const REEL = [
@@ -44,7 +39,7 @@ const REEL = [
 const SHOT = 5.6; // seconds per killer
 
 let L = null;
-let shownAt = 0, want = false, text = 'Entering the fog…', lite = false;
+let shownAt = 0, want = false, text = 'Loading', lite = false;
 
 function ui() {
   const el = $('loading');

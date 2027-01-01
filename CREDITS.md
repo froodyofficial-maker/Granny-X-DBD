@@ -181,4 +181,7 @@ From freesound.org by way of the FSD50K collection, only recordings their makers
 Rendered by us from models and materials by Poly Haven (polyhaven.com), CC0. So are the ground, grass, trees, walls and props of Granny's House (tools/maps).
 
 ## Menu lettering
-Oswald by The Oswald Project Authors (github.com/googlefonts/OswaldFont), SIL Open Font License 1.1.
+Marcellus by Brian J. Bonislawsky (Astigmatic) and Alegreya Sans by Juan Pablo del Peral (Huerta Tipográfica), SIL Open Font License 1.1.
+
+## The menu wall, Granny's clothes and skin, furniture, bat, flashlight and bulb
+Made by us from scans by Poly Haven (polyhaven.com), CC0. Granny's texture was enlarged with Real-ESRGAN (BSD 3-Clause) before it was repainted.

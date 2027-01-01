@@ -16,6 +16,8 @@ for (const d of ['models', 'audio', 'tex', 'img', 'fonts']) if (existsSync(join(
 rmSync(join(out, 'public/models/freddy.glb'), { force: true });
 // 1.9.0: files from the game this one was forked from, never loaded here
 for (const f of ['models/chucky.glb', 'models/slappy.glb', 'models/foreman.glb', 'models/batman.glb', 'models/slimer.glb', 'models/ray.glb', 'models/spiderman.glb', 'models/ted.glb', 'models/axe.glb', 'models/ghosttrap.glb', 'audio/ted']) rmSync(join(out, 'public', f), { recursive: true, force: true });
+// 2.1: only Granny's House is in the game: the other maps' models and pictures stay out
+for (const f of ['models/granny_map.glb', 'models/granny1_map.glb', 'models/forest_map.glb', 'models/h_civ1.glb', 'models/h_civ2.glb', 'models/h_civ3.glb', 'models/h_civ4.glb', 'models/victim_car.glb', ...['carnival', 'forest', 'granny1', 'marsh', 'meatworks', 'outbreak', 'quarantine', 'snow', 'woods', 'xmas'].map(n => `img/maps/${n}.jpg`)]) rmSync(join(out, 'public', f), { force: true });
 cpSync(join(pub, 'vendor/three/addons/libs/basis'), join(out, 'public/vendor/three/addons/libs/basis'), { recursive: true });
 // the page: phone layout + home-screen app tags
 let html = readFileSync(join(root, 'index.html'), 'utf8');

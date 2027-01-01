@@ -280,26 +280,26 @@ const spiderOk = () => !!window.__nbSpiderLoaded;
 loadSpiderMom().then(m => { window.__nbSpiderLoaded = !!m; }); loadChild();
 async function waitForModels(need) {
   const hs = ['mara', 'eli', 'june', 'tomas'].filter(c => !humanReady(c)); // 1.9.0
-  if (hs.length) { loading(true, 'Waking the survivors…'); await Promise.race([Promise.all(hs.map(loadHuman)), new Promise(r => setTimeout(r, 30000))]); }
+  if (hs.length) { loading(true, 'Loading'); await Promise.race([Promise.all(hs.map(loadHuman)), new Promise(r => setTimeout(r, 30000))]); }
   // killers wearing an outfit with its own model (1.4.4)
-  if (need && need.glbs && need.glbs.includes('freddy') && !realismReady('freddy')) { loading(true, 'Someone brought a friend from the pizzeria…'); await Promise.race([loadRealism('freddy'), new Promise(r => setTimeout(r, 25000))]); }
+  if (need && need.glbs && need.glbs.includes('freddy') && !realismReady('freddy')) { loading(true, 'Loading'); await Promise.race([loadRealism('freddy'), new Promise(r => setTimeout(r, 25000))]); }
   const glbs = (need && need.glbs || []).filter(n => n !== 'freddy' && !skinModelReady(n));
-  if (glbs.length) { loading(true, glbs.includes('victim_car') ? 'Parking the cars…' : glbs.includes('slenderman') ? 'Something tall is standing in the trees…' : 'Granny is getting changed…'); await Promise.race([Promise.all(glbs.map(loadSkinModel)), new Promise(r => setTimeout(r, 25000))]); }
-  if (need && need.spider && !realismReady('spiderman')) { loading(true, 'Spider-Man is swinging in…'); await Promise.race([loadRealism('spiderman'), new Promise(r => setTimeout(r, 25000))]); }
-  if (need && need.map === 'xmas') { loading(true, 'Mistletoe Lane is very quiet tonight…'); await Promise.race([Promise.all([...['civ1', 'civ2', 'civ3', 'civ4'].map(loadHuman), loadSkinModel('victim_car')]), new Promise(r => setTimeout(r, 25000))]); } // 1.9.0
+  if (glbs.length) { loading(true, 'Loading'); await Promise.race([Promise.all(glbs.map(loadSkinModel)), new Promise(r => setTimeout(r, 25000))]); }
+  if (need && need.spider && !realismReady('spiderman')) { loading(true, 'Loading'); await Promise.race([loadRealism('spiderman'), new Promise(r => setTimeout(r, 25000))]); }
+  if (need && need.map === 'xmas') { loading(true, 'Loading'); await Promise.race([Promise.all([...['civ1', 'civ2', 'civ3', 'civ4'].map(loadHuman), loadSkinModel('victim_car')]), new Promise(r => setTimeout(r, 25000))]); } // 1.9.0
   // the Granny's House scenery (a big model) must be in before any match can use the map
   // (1.4.4: only the scenery of the map being played; the others keep loading in the background)
-  if ((!need || !need.map || need.map === 'granny') && !houseReady('granny_house')) { loading(true, 'Unlocking Granny\'s front door…'); await Promise.race([loadHouse('granny_house', settings.quality === 'low' || settings.quality === 'potato').then(h => h || loadScene('granny_map')), new Promise(r => setTimeout(r, 25000))]); }
+  if ((!need || !need.map || need.map === 'granny') && !houseReady('granny_house')) { loading(true, 'Loading'); await Promise.race([loadHouse('granny_house', settings.quality === 'low' || settings.quality === 'potato').then(h => h || loadScene('granny_map')), new Promise(r => setTimeout(r, 25000))]); }
   if (!propsReady()) await Promise.race([loadProps(settings.quality === 'low' || settings.quality === 'potato'), new Promise(r => setTimeout(r, 15000))]);
   const SCN = { granny1: 'granny1_map', forest: 'forest_map' }, scenes = need && need.map ? [SCN[need.map]].filter(Boolean) : REGULAR_MAPS.map(k => SCN[k]).filter(Boolean);
-  if (scenes.some(n => !sceneReady(n))) { loading(true, 'Unlocking Granny\'s front door…'); await Promise.race([Promise.all(scenes.map(loadScene)), new Promise(r => setTimeout(r, 25000))]); }
+  if (scenes.some(n => !sceneReady(n))) { loading(true, 'Loading'); await Promise.race([Promise.all(scenes.map(loadScene)), new Promise(r => setTimeout(r, 25000))]); }
   // Granny and her granddaughter, when she's in the match
   // (1.4.4: only the killers in the match)
   const K = need && need.killers, want = k => !K || K.includes(k);
-  if (need === 'granny' || (need && need.granny)) { if ((want('granny') && (!grannyReady() || !spiderOk())) || (want('grandpa') && !grandpaReady()) || (want('slendrina') && !slendrinaReady()) || (want('angeline') && !angelineReady()) || (want('nosferatu') && !nosferatuReady()) || (need.kid && !childReady())) { loading(true, 'Granny is coming down the stairs…'); await Promise.race([Promise.all([want('granny') && loadGranny(), want('grandpa') && loadGrandpa(), want('granny') && loadSpiderMom(), want('slendrina') && loadSlendrina(), want('angeline') && loadAngeline(), want('nosferatu') && loadNosferatu(), need.kid && loadChild()].filter(Boolean)), new Promise(r => setTimeout(r, 25000))]); } }
+  if (need === 'granny' || (need && need.granny)) { if ((want('granny') && (!grannyReady() || !spiderOk())) || (want('grandpa') && !grandpaReady()) || (want('slendrina') && !slendrinaReady()) || (want('angeline') && !angelineReady()) || (want('nosferatu') && !nosferatuReady()) || (need.kid && !childReady())) { loading(true, 'Loading'); await Promise.race([Promise.all([want('granny') && loadGranny(), want('grandpa') && loadGrandpa(), want('granny') && loadSpiderMom(), want('slendrina') && loadSlendrina(), want('angeline') && loadAngeline(), want('nosferatu') && loadNosferatu(), need.kid && loadChild()].filter(Boolean)), new Promise(r => setTimeout(r, 25000))]); } }
   if (need && need.granny) need = need.chucky;
   if (!need || (chuckyReady() && slappyReady())) return;
-  loading(true, "Waking Chucky up…");
+  loading(true, 'Loading');
   await Promise.race([Promise.all([loadChucky(), loadSlappy()]), new Promise(r => setTimeout(r, 20000))]);
 }
 onForemanReady(() => { if (menu && menu.killerChar === 'foreman') menu.setKiller('foreman', menu.killerSkin); });
@@ -334,7 +334,7 @@ function openPanel(id, title, wide = false) {
   $('menu').classList.add('panel-open');
   $('menu').classList.remove('hidden');
   openSection = id;
-  if (menu) { menu.setShift(id === 'p-loadout' ? -.12 : wide ? .3 : id === 'p-play' ? .42 : .34); menu.soft = wide && id !== 'p-loadout' ? 1 : 0; }
+  if (menu) { menu.setShift(id === 'p-loadout' ? -.12 : -.26); menu.soft = wide && id !== 'p-loadout' ? 1 : 0; }
   if (id === 'p-loadout') renderLoadout($('lo-body'), loTab, false);
   if (id === 'p-play') renderBotsPanel();
   if (id === 'p-settings') renderSettings();
@@ -421,8 +421,8 @@ function renderViPanel() {
   const v = viOf(profile), G = VI.goals, on = viOpen(), d = viDaysLeft(), end = new Date(VI.until - 1).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
   const bar = (n, g, lbl) => `<div class="vi-row"><span>${lbl}</span><div class="bar"><div style="width:${Math.min(100, n / g * 100).toFixed(1)}%"></div></div><b>${Math.min(n, g)} / ${g}</b></div>`;
   $('vi-body').innerHTML = `<div class="vi-head">${viBadge(110)}<div><small>${on ? `Limited event · ends ${esc(end)} · ${d} day${d === 1 ? '' : 's'} left` : 'The event is over'}</small><h3>Vice Nights</h3>
-    <p>To celebrate the release of GTA VI, the fog turns neon until 30 November. Finish the challenge before the event ends to earn the <b>VI badge</b>: it shows next to your name, on your profile and in online lobbies, and comes with the <b>Vice Legend</b> title.</p>
-    <p class="hint">The badge can only be earned while the event runs. When it ends, nobody can get it any more, but if you have it, it's yours for good.</p></div></div>
+    <p>Runs until 30 November. Finish the challenge to get the <b>VI badge</b>: it shows next to your name, on your profile and in online lobbies, and comes with the <b>Vice Legend</b> title.</p>
+    <p class="hint">Only available during the event.</p></div></div>
     ${on ? viPassHTML() : ''}
     ${v.got ? `<div class="vi-done">${viBadge(40)}<b>You earned the VI badge</b><span>${esc(new Date(v.got).toLocaleDateString())}</span></div>` : on ? `<div class="vi-goals"><h4>The challenge</h4>${bar(v.esc, G.esc, 'Escape as a survivor')}${bar(v.kills, G.kills, 'Kill survivors as a killer')}<p class="hint">Bot matches on Normal or Hard and online matches count; Easy doesn't. Kills = survivors sacrificed or killed in your matches as the killer.</p></div>` : '<p class="hint">The challenge is closed.</p>'}`;
   bindViPass($('vi-body'));
@@ -440,7 +440,7 @@ function viPassHTML() {
 function viThemeHTML() {
   const own = ownsViTheme(profile);
   if (!own && !viOpen()) return '';
-  return `<div class="ad-card vitheme-card legendary"><span class="vitheme-art"></span><div class="ad-b"><small>Theme · ${own ? 'yours for good' : 'until 30 November'}</small><b>GTA VI Theme</b><p>Neon sunset menus, GTA-style loading screens with art of every character, and the GTA VI menu music. Keep it after the event and switch it on whenever you like. Included in the GTA VI Pass.</p></div>
+  return `<div class="ad-card vitheme-card legendary"><span class="vitheme-art"></span><div class="ad-b"><small>Theme · ${own ? 'yours for good' : 'until 30 November'}</small><b>GTA VI Theme</b><p>Menus, loading screens and music in the GTA VI style.</p></div>
     <div class="ad-buy">${own ? `<button class="btn ${themeOf(settings, profile) === 'vi' ? '' : 'primary'}" data-vithemeon>${themeOf(settings, profile) === 'vi' ? 'Unequip' : 'Equip'}</button><span class="of-p eq">Owned</span>` : `<span class="ch-price">${price(VI.themePrice)}</span><button class="btn primary" data-vithemebuy>Buy</button>`}</div></div>`;
 }
 function bindViPass(root) {
@@ -874,7 +874,7 @@ const ownsSkin = (c, sk) => sk.price === 0 || !!profile.owned[c + ':' + sk.id];
 const price = n => `${icon('ember')}${Math.round(n).toLocaleString()}`;
 function spend(n, what) {
   if (profile.stats.embers < n) { toast('Not enough Embers. Play matches or claim the gifts in your Inbox.'); sound.play('click'); return false; }
-  profile.stats.embers -= n; saveProfile(); sound.play('reward'); toast(`Unlocked ${what}!`); renderShowcase();
+  profile.stats.embers -= n; saveProfile(); sound.play('reward'); toast(`Unlocked ${what}`); renderShowcase();
   return true;
 }
 function openStore(tab, char) {
@@ -964,8 +964,8 @@ function addonsHTML() {
       <div class="ad-buy">${gOwn ? `<button class="btn ${myItem() === 'gtaps' ? '' : 'primary'}" data-pseq>${myItem() === 'gtaps' ? 'Carrying it' : 'Carry it'}</button>` : `<span class="ch-price">${price(G.price)}</span><button class="btn primary" data-psbuy>Buy</button>`}</div></div>`);
   const cg = `<div class="ad-card cg-card legendary"><span class="cg-art big">${icon('card') || ''}</span><div class="ad-b"><small>Game mode · bot matches</small><b>Custom Game</b><p>Your own rules: any number of killers against any number of survivors (up to ${CUSTOM_MAX.k} killers, ${CUSTOM_MAX.s} survivors, ${CUSTOM_MAX.total} in all), the bot killers' and bot teammates' perks and add-ons, and which items the chests may hold.</p></div>
       <div class="ad-buy">${ownsCustom() ? `<button class="btn primary" data-cgplay>Play it</button>` : `<span class="ch-price">${price(CUSTOM_PRICE)}</span><button class="btn primary" data-cgbuy>Buy</button>`}</div></div>`;
-  const themes = `<div class="ch-row-title">Themes · equip one at a time; every theme you own stays yours</div><div class="st-themes">${themeCardsHTML()}</div>`;
-  return `${themes}${cg}${ps}${teddy}<div class="ch-row-title">Add-ons · Dead by Daylight style, for your flashlight (and a taser found in a chest). Two slots in the survivor Loadout. <span class="hint">Add-ons idea by Ommm &amp; WolfSpider.</span></div>
+  const themes = `<div class="ch-row-title">Themes</div><div class="st-themes">${themeCardsHTML()}</div>`;
+  return `${themes}${cg}${ps}${teddy}<div class="ch-row-title">Add-ons for the flashlight and taser. Two slots. <span class="hint">Add-ons idea by Ommm &amp; WolfSpider.</span></div>
     <div class="ad-grid">${Object.entries(ADDONS).map(card).join('')}</div>`;
 }
 // ---------- codes (1.3.2, back in 1.4.4 with its own main-menu button): secret codes, gift codes, backup codes ----------
@@ -1051,9 +1051,9 @@ function sidekicksHTML() {
   const cact = !cown ? `<span class="ch-price">${price(C.price)}</span><button class="btn primary" data-crowbuy>Buy</button>` : `<button class="btn ${con ? '' : 'primary'}" data-crowtoggle>${con ? 'Unequip' : 'Equip'}</button>${con ? '<span class="of-p eq">Equipped</span>' : ''}`;
   return `<div class="ch-row-title">Sidekicks · companions</div>
     <div class="kid-card"><div class="kid-img child-art"></div>
-      <div class="kid-body"><small>Killer sidekick</small><h3>${esc(D.name)}</h3><p>${esc(D.desc)}</p><p class="hint">It can't be hurt and never blocks anyone. When it falls behind (a wall, the stairs, a Haunt or a Creep) it catches up out of sight. Equip it in the killer Loadout.</p><div class="row">${act}</div></div></div>`
+      <div class="kid-body"><small>Killer sidekick</small><h3>${esc(D.name)}</h3><p>${esc(D.desc)}</p><p class="hint">Equip it in the killer Loadout.</p><div class="row">${act}</div></div></div>`
     + `<div class="kid-card"><div class="kid-img crow-art"></div>
-      <div class="kid-body"><small>Survivor sidekick · new</small><h3>${esc(C.name)}</h3><p>${esc(C.desc)}</p><p class="hint">It can't be hurt and the killer can't scare it off. It stays on your shoulder while you're down, hooked or hiding. Equip it in the survivor Loadout.</p><div class="row">${cact}</div></div></div>`;
+      <div class="kid-body"><small>Survivor sidekick · new</small><h3>${esc(C.name)}</h3><p>${esc(C.desc)}</p><p class="hint">Equip it in the survivor Loadout.</p><div class="row">${cact}</div></div></div>`;
 }
 
 function bindStore(body) {
@@ -1094,7 +1094,7 @@ function bindStore(body) {
     const c = b.dataset.buychar, L = LIMITED(c); if (!L || ownsChar(c)) return;
     if (!onSale(c)) { toast(charName(c) + ' has left the Store.'); renderStore(); return; }
     if (!spend(L.price, charName(c))) return;
-    profile.owned['char:' + c] = true; profile.survivor.char = c; saveProfile(); sound.play('reward'); toast(charName(c) + ' unlocked!'); renderStore();
+    profile.owned['char:' + c] = true; profile.survivor.char = c; saveProfile(); sound.play('reward'); toast(charName(c) + ' unlocked'); renderStore();
   });
   body.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { profile.skins[storeChar] = b.dataset.eq; saveProfile(); sound.play('click'); renderStore(); });
   body.querySelectorAll('[data-bundle]').forEach(b => b.onclick = () => {
@@ -1168,7 +1168,7 @@ if (!builtAt && location.protocol !== 'file:') fetch('__built').then(r => r.ok ?
 renderUpdated(); setInterval(renderUpdated, 30000);
 if (profile.lastVersion !== VERSION) {
   profile.lastVersion = VERSION; saveProfile();
-  const news = () => titleUp() ? setTimeout(news, 1200) : toast('New in v' + VERSION + ': ' + INBOX[0].title + '. Check your Inbox!', 6000); setTimeout(news, 2500);
+  const news = () => titleUp() ? setTimeout(news, 1200) : toast('Version ' + VERSION + ': see the Inbox for what changed', 6000); setTimeout(news, 2500);
 }
 // 1.8.0: the Christmas Cup is announced every time the game starts while it runs (the results once, after it ends);
 // not over a lobby someone is joining from an invite link, or the weekly awards
@@ -1585,12 +1585,12 @@ class ClientSession {
 function castOf(roster, myId) { const me = roster.find(r => r.id === myId) || roster.find(r => !r.bot); return [...new Set([me && me.char, ...roster.filter(r => r.role === 'killer').map(r => r.char), ...roster.map(r => r.char)].filter(Boolean))]; }
 async function startHostMatch(roster, opts) {
   setLoadingCast(castOf(roster, roster.some(r => r.id === 'me') ? 'me' : 'host'));
-  loading(true, 'Entering the fog…');
+  loading(true, 'Loading');
   await nextFrame();
   // Chucky can appear in any match (picked, random bot killer, or an Infection turn)
   opts.map = resolveMap(opts.map, opts.mode); // (known now, so only its scenery is waited for)
   await waitForModels({ map: opts.map, killers: roster.filter(r => r.role === 'killer').map(r => r.char), kid: roster.some(r => r.kid === 'child' || r.pet === 'child'), spider: roster.some(r => r.char === 'spiderman'), glbs: [...roster.map(r => r.role === 'killer' && skinOf(r.char, r.skin).glb).filter(Boolean), ...(MODES[opts.mode] && MODES[opts.mode].map === 'city' ? ['victim_car'] : []), ...(roster.some(r => r.char === 'father') ? ['slenderman'] : []), ...(roster.some(r => r.item === 'teddy') ? ['teddy'] : [])], granny: true, chucky: roster.some(r => r.char === 'chucky') || opts.mode === 'infection' });
-  loading(true, 'Entering the fog…');
+  loading(true, 'Loading');
   stopBG();
   $('menu').classList.add('hidden');
   $('panel').classList.add('hidden'); $('menu').classList.remove('panel-open');
@@ -1629,10 +1629,10 @@ function onMatchEnd(S, me, sess) {
     if (vr) {
       const G = VI.goals;
       $('results-list').insertAdjacentHTML('beforeend', vr.earned
-        ? `<div class="prog-sum vi-sum">${viBadge(44)}<div><b>VI badge earned!</b><span>Vice Nights: you finished the challenge. The badge and the Vice Legend title are yours for good.</span></div></div>`
+        ? `<div class="prog-sum vi-sum">${viBadge(44)}<div><b>VI badge earned!</b><span>Vice Nights: you finished the challenge. Badge and title unlocked.</span></div></div>`
         : vr.skipped ? `<div class="prog-sum vi-sum">${viBadge(30)}<div><b>Vice Nights</b><span>Easy matches don't count towards the VI badge.</span></div></div>`
         : `<div class="prog-sum vi-sum">${viBadge(30)}<div><b>Vice Nights</b><span>${Math.min(vr.esc, G.esc)}/${G.esc} escapes · ${Math.min(vr.kills, G.kills)}/${G.kills} kills</span></div></div>`);
-      if (vr.earned) { sound.play('reward'); toast('You earned the VI badge!', 6000); }
+      if (vr.earned) { sound.play('reward'); toast('VI badge unlocked', 6000); }
     }
     // 1.8.0: Granny's Christmas Cup: the fastest bot-match win as a killer
     const cr = cupRecord(profile, S, me, sess);
@@ -1642,7 +1642,7 @@ function onMatchEnd(S, me, sess) {
         ? `<div class="prog-sum cup-sum">${tr}<div><b>Tournament</b><span>${esc(cr.reason)}${cr.best ? ` Your best: ${fmtTime(cr.best.ms)}.` : ''}</span></div></div>`
         : `<div class="prog-sum cup-sum">${tr}<div><b>${cr.pb ? 'New Tournament record: ' : 'Tournament time: '}${fmtTime(cr.ms)}</b><span>${cr.pb ? 'Your best time so far. It is on the global leaderboard now.' : `Your best is still ${fmtTime(cr.best.ms)}.`} <a href="#" data-opencup>See the board</a></span></div></div>`);
       const oc = $('results-list').querySelector('[data-opencup]'); if (oc) oc.onclick = e => { e.preventDefault(); sound.play('click'); endSession(); openPanel('p-cup', 'Tournament', true); };
-      if (cr.pb) { sound.play('reward'); toast(`New Tournament record: ${fmtTime(cr.ms)}!`, 6000); publishCupEntry(profile, settings.name, profile.accent); }
+      if (cr.pb) { sound.play('reward'); toast(`New Tournament record: ${fmtTime(cr.ms)}`, 6000); publishCupEntry(profile, settings.name, profile.accent); }
       try { renderCupCard(); } catch {}
     }
     saveProfile();
@@ -1692,7 +1692,7 @@ const modeText = (m, label) => m === 'relay' ? 'Connected through the game serve
 
 $('btn-host').addEventListener('click', async () => {
   sound.init(); sound.play('click');
-  loading(true, 'Opening a room…');
+  loading(true, 'Loading');
   try {
     const mode = await resolveMode();
     const net = await hostRoom(mode);
@@ -1748,7 +1748,7 @@ function renderBrowse() {
   const el = $('lb-list'); if (!el) return;
   const open = browseList.filter(joinable).length;
   $('lb-count').textContent = browseList.length ? `${browseList.length} online · ${open} open` : '';
-  if (!browseList.length) { el.innerHTML = '<p class="hint">No public lobbies right now. Create one, and it will show up here for everyone.</p>'; return; }
+  if (!browseList.length) { el.innerHTML = '<p class="hint">No public lobbies.</p>'; return; }
   el.innerHTML = browseList.map(L => {
     const st = L.p !== NET_PROTOCOL ? (L.p > NET_PROTOCOL ? 'Update your game' : 'Older version') : L.ing ? 'In a match' : L.n >= L.max ? 'Full' : '';
     const mp = REGULAR_MAPS.length < 2 ? mapName(REGULAR_MAPS[0]) : L.map === 'vote' ? 'Map vote' : mapName(L.map) || 'Map vote';
@@ -1900,10 +1900,10 @@ setInterval(() => {
 
 async function startClientMatch(m) {
   setLoadingCast(castOf(m.roster || [], lobby && lobby.myId));
-  loading(true, 'Entering the fog…');
+  loading(true, 'Loading');
   await nextFrame();
   await waitForModels({ map: m.map, killers: (m.roster || []).filter(r => r.role === 'killer').map(r => r.char), kid: (m.roster || []).some(r => r.kid === 'child' || r.pet === 'child'), spider: (m.roster || []).some(r => r.char === 'spiderman'), glbs: [...(m.roster || []).map(r => r.role === 'killer' && skinOf(r.char, r.skin).glb).filter(Boolean), ...(MODES[m.mode] && MODES[m.mode].map === 'city' ? ['victim_car'] : []), ...((m.roster || []).some(r => r.char === 'father') ? ['slenderman'] : []), ...((m.roster || []).some(r => r.item === 'teddy') ? ['teddy'] : [])], granny: true, chucky: (m.roster || []).some(r => r.char === 'chucky') || m.mode === 'infection' });
-  loading(true, 'Entering the fog…');
+  loading(true, 'Loading');
   stopBG();
   $('menu').classList.add('hidden');
   lobby.inGame = true;
@@ -2085,12 +2085,12 @@ function renderPass(keep) {
   $('pass-body').innerHTML = `
     <div class="pr-top"><div class="lv-ring em">${levelEmblem(lv.lvl, 104)}</div><div class="lv-info"><b>${esc(settings.name)}</b><div class="bar"><div style="width:${(lv.into / lv.need * 100).toFixed(1)}%"></div></div><span>${lv.into.toLocaleString()} / ${lv.need.toLocaleString()} XP to level ${lv.lvl + 1}${profile.lvTokens ? ` · ${profile.lvTokens} level token${profile.lvTokens > 1 ? 's' : ''} (use them in Loadout)` : ''}</span>${Object.keys(P.badges || {}).length ? `<div class="badges">${Object.keys(P.badges).map(b => `<i>${/-final$/.test(b) ? 'Season ' + b.replace(/^s|-.*$/g, '') + ' finale' : 'Season ' + b.replace(/^s|-.*$/g, '')}</i>`).join('')}</div>` : ''}</div></div>
     <div class="rk-row">${rankCard('survivor')}${rankCard('killer')}</div>
-    <p class="hint">Ranks go up with good matches (escaping, a high score, or killing most of the survivors) and down with bad ones: Ash, Bronze, Silver, Gold and Iridescent, IV to I. When a season ends you get Embers for your ranks, and they drop one tier.</p>
+    <p class="hint">Ranks reset by one tier at the end of a season and pay out Embers.</p>
     <div class="sp-head"><div><b>${esc(SEASON.name)}</b><span>${left} day${left === 1 ? '' : 's'} left · tier ${tier} / ${SEASON.tiers.length}</span></div><div class="bar"><div style="width:${(tier >= SEASON.tiers.length ? 100 : (P.season.xp % SEASON.tierXp) / SEASON.tierXp * 100).toFixed(1)}%"></div></div>
-      <span class="hint">Every match earns season XP; ${SEASON.tierXp.toLocaleString()} XP per tier. The free track is for everyone. The premium track adds bigger Ember rewards, level tokens and two outfits (Gilded Mother for Angeline, The Long Night for Granny).</span>
+      <span class="hint">Every match earns season XP; ${SEASON.tierXp.toLocaleString()} XP per tier. Premium adds more Embers, level tokens and two outfits.</span>
       ${P.season.prem ? '<div class="sp-prem own">Premium pass unlocked for this season</div>' : `<div class="sp-prem"><span>Premium pass · ${price(PASS_PRICE)}</span><button class="btn primary" data-buypass>Unlock premium</button></div>`}</div>
     <div class="sp-collect">${ready.length ? `<button class="btn primary" data-claimall>Collect all (${ready.length})</button>` : '<span class="hint">Nothing to collect right now.</span>'}</div>
-    <div class="sp-tracks"><div class="sp-scroll">${cols}</div></div><p class="hint">Top row: free track. Bottom row: premium track.</p>`;
+    <div class="sp-tracks"><div class="sp-scroll">${cols}</div></div><p class="hint">Top: free. Bottom: premium.</p>`;
   const sc = $('pass-body').querySelector('.sp-scroll');
   if (keepX != null) sc.scrollLeft = keepX;
   else { const first = sc.querySelector('[data-claim]') || [...sc.querySelectorAll('.sp-col.reached')].pop(); if (first) sc.scrollLeft = Math.max(0, first.closest('.sp-col').offsetLeft - 40); }
@@ -2309,7 +2309,7 @@ friends.stateFn = () => session ? { state: 'match' } : lobby ? { state: 'lobby',
 let chatWith = null, chatFocus = false;
 function chatHTML(f) {
   const msgs = friends.chats.get(f.id) || [];
-  return `<div class="fr-chat"><div id="fr-chat-log">${msgs.length ? msgs.map(m => `<div class="cm ${m.me ? 'me' : ''}"><b>${m.me ? 'You' : esc(f.name)}</b> ${esc(m.text)}</div>`).join('') : `<p class="hint">Say hi to ${esc(f.name)}. Messages only reach them while they are online.</p>`}</div><div class="fr-chat-row"><input id="fr-chat-in" maxlength="300" placeholder="Message ${esc(f.name)}…"><button class="btn primary" id="fr-chat-send">Send</button></div></div>`;
+  return `<div class="fr-chat"><div id="fr-chat-log">${msgs.length ? msgs.map(m => `<div class="cm ${m.me ? 'me' : ''}"><b>${m.me ? 'You' : esc(f.name)}</b> ${esc(m.text)}</div>`).join('') : `<p class="hint">No messages yet.</p>`}</div><div class="fr-chat-row"><input id="fr-chat-in" maxlength="300" placeholder="Message ${esc(f.name)}…"><button class="btn primary" id="fr-chat-send">Send</button></div></div>`;
 }
 function renderFriendsBadge() { const n = friends.onlineCount(), r = friends.requests.size + [...friends.unread.values()].reduce((a, b) => a + b, 0); $('friends-badge').textContent = r ? r : n; $('friends-badge').classList.toggle('hidden', !n && !r); $('friends-badge').classList.toggle('req', !!r); }
 function renderFriends() {
@@ -2324,7 +2324,7 @@ function renderFriends() {
     ${friends.requests.size ? `<div class="lo-sub"><span>Friend requests</span></div>${[...friends.requests].map(([id, nm]) => `<div class="fr-row"><span class="dot on"></span><b>${esc(nm)}</b><small>${fmtCode(id)}</small><button class="btn primary" data-acc="${id}">Accept</button><button class="btn" data-dec="${id}">Decline</button></div>`).join('')}` : ''}
     ${profile.outgoing.length ? `<div class="lo-sub"><span>Sent requests</span></div>${profile.outgoing.map(o => `<div class="fr-row"><span class="dot"></span><b>${fmtCode(o.id)}</b><small>waiting for them to accept</small><button class="btn" data-cancel="${o.id}">Cancel</button></div>`).join('')}` : ''}
     <div class="lo-sub"><span>Friends</span><span>${friends.onlineCount()} online</span></div>
-    ${list.length ? list.map(f => { const s = st(f.id); return `<div class="fr-row"><span class="dot ${s.on ? 'on' : ''}"></span><b>${esc(f.name)}</b><small>${s.txt}</small>${s.code ? `<button class="btn" data-join="${s.code}">Join</button>` : ''}${s.on && canInvite ? `<button class="btn primary" data-inv="${f.id}">Invite</button>` : ''}<button class="btn" data-gift="${f.id}" title="Gift Embers">${icon('gift')} Gift</button><button class="btn" data-chat="${f.id}">Chat${friends.unread.get(f.id) ? ` <span class="newtag">${friends.unread.get(f.id)}</span>` : ''}</button><button class="btn x" data-rm="${f.id}" title="Remove friend">×</button></div>${chatWith === f.id ? chatHTML(f) : ''}`; }).join('') : '<p class="hint">No friends yet. Send them your code, or add theirs above.</p>'}
+    ${list.length ? list.map(f => { const s = st(f.id); return `<div class="fr-row"><span class="dot ${s.on ? 'on' : ''}"></span><b>${esc(f.name)}</b><small>${s.txt}</small>${s.code ? `<button class="btn" data-join="${s.code}">Join</button>` : ''}${s.on && canInvite ? `<button class="btn primary" data-inv="${f.id}">Invite</button>` : ''}<button class="btn" data-gift="${f.id}" title="Gift Embers">${icon('gift')} Gift</button><button class="btn" data-chat="${f.id}">Chat${friends.unread.get(f.id) ? ` <span class="newtag">${friends.unread.get(f.id)}</span>` : ''}</button><button class="btn x" data-rm="${f.id}" title="Remove friend">×</button></div>${chatWith === f.id ? chatHTML(f) : ''}`; }).join('') : '<p class="hint">No friends added.</p>'}
     <p class="hint">${canInvite ? 'You are in a lobby: invite online friends straight in.' : 'Host or join an Online Match to invite friends into your lobby. Friends in a lobby can be joined directly.'}</p>`;
   const B = $('friends-body');
   $('fr-copy').onclick = async () => { try { await navigator.clipboard.writeText(fmtCode(friends.id)); toast('Friend code copied'); } catch { toast(fmtCode(friends.id)); } };
@@ -2370,7 +2370,7 @@ function giftDialog(id) {
 }
 friends.on('gift', (id, name, amount) => {
   profile.stats.embers += amount; saveProfile(); renderShowcase();
-  sound.play('reward'); toast(`🎁 ${name} gifted you ${amount.toLocaleString()} Embers!`, 7000);
+  sound.play('reward'); toast(`${name} sent you ${amount.toLocaleString()} Embers`, 7000);
   if (!$('store').classList.contains('hidden')) renderStore();
 });
 friends.on('chat', (id, name, text) => { if (chatWith === id && !$('p-friends').classList.contains('hidden')) { friends.unread.delete(id); return; } toast(`${name || 'Friend'}: ${String(text).slice(0, 80)}`, 5000); sound.play('click'); });
@@ -2415,7 +2415,7 @@ function showAwards(w, r) {
   A.innerHTML = `<div class="an-bg"></div><div class="an-inner aw-an"><div class="an-kicker">Weekly Awards · week ending ${new Date(revealOf(w)).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</div>
     <div class="an-x" style="font-size:clamp(40px,7vw,80px)">The best <span>of the fog</span></div>
     <div class="aw-cards">${card('Best Survivor', r.s, r.s ? `${r.s.se} escapes${r.s.sp ? ` · ${r.s.sp.toLocaleString()} pts` : ""}` : '')}${card('Best Killer', r.k, r.k ? `${r.k.kk} kills${r.k.kp ? ` · ${r.k.kp.toLocaleString()} pts` : ""}` : '')}</div>
-    ${r.prize ? `<div class="aw-you">That's you! +${r.prize.toLocaleString()} Embers</div>` : `<p class="hint">Each winner gets ${AWARD.prize.toLocaleString()} Embers. A new week starts now: escape and kill to top the board.</p>`}
+    ${r.prize ? `<div class="aw-you">That's you! +${r.prize.toLocaleString()} Embers</div>` : `<p class="hint">Each winner gets ${AWARD.prize.toLocaleString()} Embers.</p>`}
     <div class="an-actions"><button class="btn primary big" id="aw-ok">Nice</button></div></div>`;
   A.classList.remove('hidden');
   $('aw-ok').onclick = () => { sound.play('click'); hideAnnounce(); };
@@ -2460,7 +2460,7 @@ const AN_GRANNY = `<div class="an-bg granny"></div><div class="an-inner">
   <div class="an-kicker">Fan-made · What it could look like</div>
   <div class="an-banner"><div class="an-img granny-art"></div><div class="an-scan"></div></div>
   <div class="an-x">× <span>DBD</span></div>
-  <p class="an-sub">You wake up in her house. Four survivors, seven generators, two exit gates and one Granny. She hears every creak of the floorboards, appears at any generator or hook she likes, <b>Spider Mom</b> crawls the generators looking for you, and Granny can switch bodies with her in an instant. Grandpa takes the shift with his shotgun, and Slendrina comes up from the cellar.</p>
+  <p class="an-sub">Four survivors, five generators, two exit gates, one killer. Repair the generators, open a gate and get out.</p>
   <ul class="an-list"><li>Killers: <b>Granny</b> (Bat Rush, I Hear You, Creep, Body Swap), <b>Grandpa</b> (Shotgun, Bear Traps), <b>Slendrina</b> (Haunt, Cursed Gaze), <b>Angeline</b> (Yellow Eyes, Lullaby), <b>Nosferatu</b> (Night Leap, Nightfall)</li><li>Survivors: <b>Mara, Eli, June, Tomás</b></li><li>Maps: <b>Granny's House</b>, <b>Granny's Old House</b> · bots or online with friends</li></ul>
   <div class="an-actions"><button class="btn primary big" id="an-play">Play as Survivor</button><button class="btn big" id="an-store">Play as Granny</button><button class="btn" id="an-trailer">Watch Trailer</button><button class="btn" id="an-close">Close</button></div>
   <p class="gb-note">Fan-made. Granny, Grandpa, Slendrina, Angeline and Spider Mom are characters by DVloper; Dead by Daylight is by Behaviour Interactive. Not affiliated with or endorsed by either.</p></div>`;
@@ -2482,7 +2482,7 @@ function hideAnnounce() { $('announce').classList.add('hidden'); }
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('announce').classList.contains('hidden')) hideAnnounce(); });
 // new chapter: everyone is greeted with its trailer once, then the announcement
 {
-  loading(true, 'Entering the fog…');
+  loading(true, 'Loading');
   const t0 = Date.now();
   Promise.race([Promise.all([loadHouse('granny_house', settings.quality === 'low' || settings.quality === 'potato'), loadGranny(), loadGrandpa()]), new Promise(r => setTimeout(r, 30000))])
     // then a few seconds of Granny on screen before the menu

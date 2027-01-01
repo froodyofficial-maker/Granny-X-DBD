@@ -121,9 +121,9 @@ export function renderBoard(el, me, badge) {
     <span class="ldb-sh">${r.sh.map(k => `<i style="--rc:${RARITY[COLL[k].rarity]}" title="${esc(COLL[k].name)}">${thumbs[k] ? `<img alt="" src="${thumbs[k]}">` : ''}</i>`).join('')}</span>
     <span class="ldb-v">${tab === 'c' ? `${r.c}<small>/${COLLECTABLES.length} · ${r.ct} finds</small>` : tab === 'lv' ? levelEmblem(r.lv, 30, { label: false }) : r[tab].toLocaleString()}</span></div>`;
   el.innerHTML = `<div class="ldb-tabs">${TABS.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-lbt="${k}">${n}</button>`).join('')}</div>
-    <div class="ldb-list">${sorted.length ? sorted.slice(0, 100).map(row).join('') : '<p class="hint">Looking for players on the relays…</p>'}</div>
+    <div class="ldb-list">${sorted.length ? sorted.slice(0, 100).map(row).join('') : '<p class="hint">Loading</p>'}</div>
     ${mine >= 100 ? `<div class="ldb-list mine">${row(sorted[mine], mine)}</div>` : ''}
-    <p class="hint">Everyone who has played a match is on the board (switch it off in Settings). It updates after every match. ${sorted.length} player${sorted.length === 1 ? '' : 's'} so far.</p>`;
+    <p class="hint">${sorted.length} player${sorted.length === 1 ? '' : 's'} so far.</p>`;
   el.querySelectorAll('[data-lbt]').forEach(b => b.onclick = () => { tab = b.dataset.lbt; renderBoard(el, me, badge); });
   el.querySelectorAll('[data-rid]').forEach(d => d.onclick = () => { const r = sorted.find(x => x.id === d.dataset.rid); if (r && onCard) onCard(r); }); // (1.7.0: a player's card)
 }

@@ -598,7 +598,7 @@ export class Sim {
         const D = SURVIVORS[p.char] || {}, tries = D.hookEscapes || 3;
         if (p.st !== 'caged' || p.stage !== 1 || p.esc >= tries) return;
         p.esc++;
-        if (Math.random() < (D.hookChance ?? RULES.selfUnhook)) { this.freeFromCage(p, null); this.ev({ k: 'msg', text: p.name + ' unhooked themselves!' }); }
+        if (Math.random() < (D.hookChance ?? RULES.selfUnhook)) { this.freeFromCage(p, null); this.ev({ k: 'msg', text: p.name + ' unhooked themselves.' }); }
         else { p.cageT = Math.max(0.01, p.cageT - RULES.selfUnhookCost); this.ev({ k: 'escfail', id: p.id, left: tries - p.esc }); }
         break;
       }
@@ -827,7 +827,7 @@ export class Sim {
           if (p.stage === 1) { // the Entity arrives: struggle phase
             p.stage = 2; p.cageMax = p.cageT = RULES.cageStage[1];
             this.ev({ k: 'struggle', id: p.id, cage: p.cage });
-            this.ev({ k: 'msg', text: 'The Entity is trying to claim ' + p.name + '!' });
+            this.ev({ k: 'msg', text: p.name + ' is on the second hook stage.' });
           } else this.kill(p, 'sacrificed');
         }
       } else if (p.st === 'down') {
@@ -888,7 +888,7 @@ export class Sim {
       S.lastStand = true; S.timer = 45;
       const w = alive[0]; w.hp = 2; w.healP = 0; w.boost = 5; w.boostMul = 1.3;
       this.ev({ k: 'laststand', id: alive[0].id });
-      this.ev({ k: 'msg', text: alive[0].name + ' is the last survivor standing! Survive 45 seconds to win.' });
+      this.ev({ k: 'msg', text: alive[0].name + ' is the last survivor. 45 seconds left.' });
     }
     if (alive.length === 0) this.endMatch();
   }
@@ -934,7 +934,7 @@ export class Sim {
       if (S.timer === 0) {
         for (const w of S.players) if (w.role === 'survivor' && ['ok', 'down', 'carried', 'caged'].includes(w.st)) {
           w.st = 'out'; w.outcome = 'escaped'; w.act = null; w.turn = 0; w.score.c += 3000;
-          this.ev({ k: 'escaped', id: w.id }); this.ev({ k: 'msg', text: w.name + ' survived the last stand!' });
+          this.ev({ k: 'escaped', id: w.id }); this.ev({ k: 'msg', text: w.name + ' survived.' });
         }
         this.endMatch();
       }
@@ -949,7 +949,7 @@ export class Sim {
           this.ev({ k: 'powered' });
         }
         S.collapse = S.collapse > 0 ? Math.min(S.collapse, 40) : 40;
-        this.ev({ k: 'msg', text: 'Time is up! The gates are powered. 40 seconds until the night takes everyone.' });
+        this.ev({ k: 'msg', text: 'Time is up. The gates have power for 40 seconds.' });
       }
     }
   }
@@ -969,7 +969,7 @@ export class Sim {
     p.tp++;
     if (this.inputs.get(p.id)) Object.assign(this.inputs.get(p.id), { e: false, latch: false });
     this.ev({ k: 'infected', id: p.id, char, x: p.x, z: p.z });
-    this.ev({ k: 'msg', text: p.name + ' has turned into ' + KILLERS[char].name + '!' });
+    this.ev({ k: 'msg', text: p.name + ' turned into ' + KILLERS[char].name + '.' });
   }
 
   // survivors shine their torch in the killer's eyes: hold the beam on his face to blind and stun him
@@ -1161,7 +1161,7 @@ export class Sim {
       K.score.downs = (K.score.downs || 0) + 1;
       if (K.disguise) K.pdowns++;
       this.ev({ k: 'hit', id: s.id, by: K.id, x: s.x, z: s.z, down: true });
-      this.ev({ k: 'msg', text: s.name + ' is down!' });
+      this.ev({ k: 'msg', text: s.name + ' is down.' });
     } else {
       s.boost = SPEED.hitBoostTime * (has(s, 'fleet') ? 1.5 : 1); s.boostMul = SPEED.hitBoost; s.healP = 0;
       this.ev({ k: 'hit', id: s.id, by: K.id, x: s.x, z: s.z, down: false });
@@ -1353,7 +1353,7 @@ export class Sim {
         else {
           s.cageMax = s.cageT = RULES.cageStage[s.stage - 1];
           this.ev({ k: 'caged', id: s.id, cage: a.id, stage: s.stage });
-          this.ev({ k: 'msg', text: s.name + ' has been hooked' + (s.stage === 2 ? ' again! The Entity is already here.' : '.') });
+          this.ev({ k: 'msg', text: s.name + ' was hooked.' });
           if (s.stage === 2) this.ev({ k: 'struggle', id: s.id, cage: a.id });
         }
         break;
@@ -1721,7 +1721,7 @@ export class Sim {
       if (K) this.damage(s, K, false);
       if (s.st === 'ok') { s.boost = 0; s.snare = D.snare; } // (caught: no sprint burst from the bite)
       this.ev({ k: 'bearsnap', id: s.id, by: b.by, x: b.x, z: b.z });
-      this.ev({ k: 'msg', text: s.name + ' stepped in a bear trap!' });
+      this.ev({ k: 'msg', text: s.name + ' stepped in a bear trap.' });
     }
   }
   // Slendrina: Haunt (vanish, reappear); Cursed Gaze (whoever looks at her pays for it)
@@ -1775,7 +1775,7 @@ export class Sim {
     if (this.hist) { this.hist.delete(K.id); this.hist.delete(V.id); }
     if (this.cdPrev) { this.cdPrev.delete(K.id); this.cdPrev.delete(V.id); }
     this.ev({ k: 'shuffle', a: K.id, b: V.id });
-    this.ev({ k: 'msg', text: `CHAOS SHUFFLE! ${K.name} and ${V.name} swapped bodies.` });
+    this.ev({ k: 'msg', text: `${K.name} and ${V.name} swapped bodies.` });
   }
   // the Teddy: a killer who can see the survivor holding it (in front of him, in sight, close enough) is pacified
   updateTeddy(dt) {

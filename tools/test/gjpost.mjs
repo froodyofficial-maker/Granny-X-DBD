@@ -19,7 +19,7 @@ const body = {
       <div class="t">${TEXT}</div><div class="s">${SUB}</div></div>`,
 }[kind];
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face { font-family: BC; font-weight: 600; src: url(/public/fonts/barlow-cond-600.woff2); } @font-face { font-family: Bebas; src: url(/public/fonts/bebas-neue.woff2); }
+@font-face { font-family: BC; src: url(/public/fonts/alegreya-500.woff2); } @font-face { font-family: Bebas; src: url(/public/fonts/marcellus.woff2); }
 * { margin: 0; box-sizing: border-box; } body { width: ${W}px; height: ${H}px; overflow: hidden; background: #000; position: relative; color: #fff; font-family: BC, sans-serif; }
 #cv { position: absolute; inset: 0; } .sh { position: absolute; inset: 0; }
 .logos { display: flex; align-items: center; gap: 22px; } .logos img { display: block; filter: drop-shadow(0 4px 14px rgba(0,0,0,.8)); } .x { font-family: BC; font-size: 56px; color: #d8d8d8; }

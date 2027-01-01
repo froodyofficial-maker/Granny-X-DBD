@@ -78,6 +78,28 @@ function picker(id, { pic, sub, cls = '' } = {}) {
   s.addEventListener('change', () => draw(0)); pickers.push(draw); draw(0);
 }
 
+// ---------- your flashlight: a pool of light on the menu, trailing the mouse a little, never quite still ----------
+function torch() {
+  const root = document.documentElement, P = { x: innerWidth * 0.3, y: innerHeight * 0.62, tx: innerWidth * 0.3, ty: innerHeight * 0.62 }; if (TOUCH()) return;
+  addEventListener('pointermove', e => { P.tx = e.clientX; P.ty = e.clientY; }, { passive: true });
+  addEventListener('focusin', e => { const r = e.target.getBoundingClientRect && e.target.matches(':focus-visible') && e.target.getBoundingClientRect(); if (r && r.width) { P.tx = Math.min(r.left + r.width * 0.5, r.left + 320); P.ty = r.top + r.height / 2; } });
+  let last = 0; const run = now => {
+    requestAnimationFrame(run); const on = !$('menu').classList.contains('hidden') || !$('results').classList.contains('hidden') || !$('pause').classList.contains('hidden'); if (!on || now - last < 15) return; const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const k = 1 - Math.exp(-dt * 9); P.x += (P.tx - P.x) * k; P.y += (P.ty - P.y) * k; const s = now / 1000, x = P.x + Math.sin(s * 0.9) * 7 + Math.sin(s * 2.3) * 2.5, y = P.y + Math.sin(s * 1.2 + 1) * 6;
+    root.style.setProperty('--mx', x.toFixed(1) + 'px'); root.style.setProperty('--my', y.toFixed(1) + 'px');
+  }; requestAnimationFrame(run);
+}
+// ---------- a row of choices becomes one value with an arrow on each side (the buttons stay, hidden, and do the work) ----------
+function stepper(seg) {
+  seg.dataset.st = 1; const w = document.createElement('div'); w.className = 'stp'; w.innerHTML = '<button type="button" class="l" aria-label="Previous"></button><b></b><button type="button" class="r" aria-label="Next"></button><u></u>'; seg.after(w); seg.classList.add('seg-src');
+  const list = () => [...seg.querySelectorAll('button')].filter(b => !b.classList.contains('hidden') && !b.disabled && b.style.display !== 'none'); let key = '';
+  const draw = () => { const l = list(), i = l.findIndex(b => b.classList.contains('on')), k = l.length + '|' + i + '|' + (l[i] ? l[i].textContent : ''); if (k === key) return; key = k; w.querySelector('b').textContent = l[i] ? l[i].textContent : ''; w.querySelector('u').innerHTML = l.length > 9 ? '' : l.map((_, n) => `<i class="${n === i ? 'on' : ''}"></i>`).join(''); };
+  const go = d => { const l = list(); if (!l.length) return; const i = Math.max(0, l.findIndex(b => b.classList.contains('on'))); l[(i + d + l.length) % l.length].click(); draw(); w.querySelector('b').animate([{ opacity: 0, transform: `translateX(${d * 14}px)` }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'ease-out' }); };
+  w.querySelector('.l').onclick = e => { e.preventDefault(); go(-1); }; w.querySelector('.r').onclick = e => { e.preventDefault(); go(1); }; w.querySelector('b').onclick = () => go(1);
+  new MutationObserver(draw).observe(seg, { attributes: true, subtree: true, childList: true, attributeFilter: ['class', 'disabled', 'style'] }); draw();
+}
+const steppers = () => document.querySelectorAll('#panel .seg:not([data-st]), #pause .seg:not([data-st])').forEach(stepper);
+
 // ---------- settings in tabs ----------
 const TABS = { game: ['Game', ['set-name', 'news-opt', 'set-mtimer', 'set-lb', 'set-theme-row', 'set-vimus-row', 'set-snow-row', 'set-backup', 'set-net', 'set-subs']], gfx: ['Graphics', ['set-quality', 'set-adv', 'set-style', 'set-dynres', 'set-afs', 'set-fps', 'set-bright', 'set-fov']], ctl: ['Controls', ['tc-edit', 'set-sens', 'set-invert', 'keybinds']], cam: ['Camera', ['[data-cam]']], snd: ['Audio', ['set-vol', 'set-music']] };
 function setupSettings() {
@@ -90,13 +112,13 @@ function setupSettings() {
 const fillRange = r => { const a = +r.min || 0, b = +r.max || 1; r.style.setProperty('--f', ((r.value - a) / (b - a) * 100).toFixed(1) + '%'); };
 
 export function setupMenuUI({ mapImg, killers, modes }) {
-  setupNav(); setupFoot(); setupSettings();
+  setupNav(); setupFoot(); setupSettings(); torch(); steppers();
   const face = k => { try { return k === 'random' || !k ? '' : art('portrait', k, 'default', 256, 256); } catch { return ''; } };
   picker('bots-gm');
   picker('bots-map', { cls: 'big', pic: v => v === 'random' ? '' : mapImg(v) });
-  picker('bots-killer', { cls: 'big face', pic: face, sub: v => killers[v] ? killers[v].ability.name : 'A surprise' });
-  picker('bots-killer2', { cls: 'big face', pic: face, sub: v => killers[v] ? killers[v].ability.name : 'A surprise' });
-  const tick = () => { if (!$('pause').classList.contains('hidden')) document.querySelectorAll('#pause input[type=range]').forEach(fillRange); if ($('menu').classList.contains('hidden') || $('panel').classList.contains('hidden')) return; if (!$('p-play').classList.contains('hidden')) for (const f of pickers) f(0); document.querySelectorAll('#panel input[type=range]').forEach(fillRange); };
+  picker('bots-killer', { cls: 'big face', pic: face, sub: v => killers[v] ? killers[v].ability.name : '' });
+  picker('bots-killer2', { cls: 'big face', pic: face, sub: v => killers[v] ? killers[v].ability.name : '' });
+  const tick = () => { steppers(); if (!$('pause').classList.contains('hidden')) document.querySelectorAll('#pause input[type=range]').forEach(fillRange); if ($('menu').classList.contains('hidden') || $('panel').classList.contains('hidden')) return; if (!$('p-play').classList.contains('hidden')) for (const f of pickers) f(0); document.querySelectorAll('#panel input[type=range]').forEach(fillRange); };
   setInterval(tick, 250); document.addEventListener('input', e => { if (e.target.type === 'range') fillRange(e.target); });
   new MutationObserver(tick).observe($('panel'), { attributes: true, attributeFilter: ['class'] });
   document.querySelectorAll('input[type=range]').forEach(fillRange);

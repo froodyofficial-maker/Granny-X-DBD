@@ -29,6 +29,7 @@ wound: () => { const o = O[0]; window.__cine = null; look(4.6, 24.2, 3.5, 20, .1
   spray: () => { const o = O[0]; me.hp = 2; Object.assign(o, { x: 3.9, z: 21.6, yaw: 2.6, hp: 1, st: 'ok' }); Object.assign(K, { x: 3.0, z: 20.9, yaw: 1, y: 0, fl: 0 }); step(4); G.onEvents([{ k: 'hit', id: o.id, by: K.id, x: o.x, z: o.z, down: true }]); step(5); },
   pool: () => { const o = O[0]; Object.assign(o, { st: 'down', hp: 0, x: 3.9, z: 21.6 }); Object.assign(K, { x: 300, z: 300 }); step(120); window.__cine = g => { g.camera.position.set(4.9, 1.7, 23.3); g.camera.fov = 42; g.camera.updateProjectionMatrix(); g.camera.lookAt(3.9, .2, 21.6); }; step(6); },
   hook: () => { const c = G.M.cages[0]; Object.assign(K, { x: 300, z: 300 }); look(c.x + 2.2, c.z + 3.2, c.x, c.z, .1); me.hp = 2; G.flashHeld = true; me.flash = 8; step(20); window.__cine = g => { g.camera.position.set(c.x + 1.6, 1.7, c.z + 3.4); g.camera.fov = 52; g.camera.updateProjectionMatrix(); g.camera.lookAt(c.x - .2, 1.5, c.z); }; step(5); },
+  res: () => { const S = G.S; let i = 0; for (const p of S.players) { p.score = Object.assign(p.score || {}, { a: 1200 + i * 310, b: 800, c: 1900 - i * 200, d: 450, dmg: 7, hits: 7, downs: 4, hooks: 5, kills: 2, execs: 1 }); p.outcome = p.role === 'killer' ? 'Brutal Killer' : i++ % 2 ? 'escaped' : 'sacrificed'; } step(3); G.showResults(S); },
   kview: () => { look(4.2, 24, 2, 8); step(30); },
 };
 if (E.EVAL) await pg.evaluate(() => { look(3, -.5, -1, -4); G.flashHeld = true; me.flash = 8; step(40); }), console.log(await pg.evaluate(E.EVAL));

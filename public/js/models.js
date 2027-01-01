@@ -1041,7 +1041,7 @@ export function makeViewModel(id, vsk = {}, real = {}) {
   arm.add(tip); arm.add(base);
   // blood smear on the business end, revealed after a hit
   // (1.6.0: a smear with drips round the end of the weapon, not a red blob)
-  const bloodMesh = weaponBlood(base.position.clone().lerp(tip.position, 0.35), tip.position.clone().lerp(base.position, -0.04), id === 'granny' ? 0.05 : 0.045); bloodMesh.visible = false;
+  const bloodMesh = weaponBlood(base.position.clone().lerp(tip.position, 0.35), tip.position.clone().lerp(base.position, -0.04), id === 'granny' ? 0.05 : 0.045); bloodMesh.visible = false; if (id === 'granny') bloodMesh.scale.setScalar(1e-4); // (her bat has its blood baked in)
   arm.add(bloodMesh); g.userData.bloodMesh = bloodMesh;
   // left hand (holds the lantern for the Lamplighter)
   const left = new THREE.Group(); g.add(left);

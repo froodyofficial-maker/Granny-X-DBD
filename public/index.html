@@ -13,11 +13,11 @@
   <div id="game"></div>
 
   <!-- shown if the game scripts can't start (e.g. index.html opened straight from disk) -->
-  <div id="boot-loading"><div class="bl-title">Granny × DBD</div><div class="bl-bar"><i></i></div><div class="bl-sub">Entering the fog…</div></div>
+  <div id="boot-loading"><div class="bl-title">Granny × DBD</div><div class="bl-bar"><i></i></div><div class="bl-sub">Loading</div></div>
   <div id="boot-error" class="hidden">
     <div class="be-box">
-      <h2>The fog won't lift…</h2>
-      <p class="touch-word">The game didn't start. Close the app completely and open it again.</p><p class="pc-only">The game didn't start. First try a hard refresh (<b>Ctrl+F5</b>, or <b>Cmd+Shift+R</b> on Mac).</p>
+      <h2>The game didn't start</h2>
+      <p class="touch-word">Close the app completely and open it again.</p><p class="pc-only">Try a hard refresh (<b>Ctrl+F5</b>, or <b>Cmd+Shift+R</b> on Mac).</p>
       <p class="pc-only">If you opened <b>public/index.html</b> straight from a folder, your browser blocks its scripts: double-click <b>GrannyDBD.html</b> in the main folder instead. It runs offline with no setup.</p>
       <p id="boot-detail" class="be-detail"></p>
       <p class="pc-only"><b>For online play over your network:</b> run <code>node server.js</code> (or <b>start-windows.bat</b> / <b>start-mac.command</b>) and open <code>http://localhost:8090</code>.</p>
@@ -214,14 +214,14 @@
           <div class="help">
             <div>
               <h3>Survivors</h3>
-              <p>You wake up in Granny's House (or her old one out in the woods: its front door is open, and a generator waits inside). Repair <b>generators</b> to power the exit gates, open a gate and escape before she finds you.</p>
+              <p>Repair <b>generators</b> to power the exit gates, open a gate and escape.</p>
               <ul>
-                <li><kbd>WASD</kbd> move · <kbd>Shift</kbd> run · <kbd>Ctrl</kbd>/<kbd>C</kbd> crouch. Running is loud: she hears it.</li>
+                <li><kbd>WASD</kbd> move · <kbd>Shift</kbd> run · <kbd>Ctrl</kbd>/<kbd>C</kbd> crouch. Running makes noise.</li>
                 <li>Hold <kbd>E</kbd>: repair generators, heal, unhook survivors, open the gates</li>
-                <li><kbd>Space</kbd>: vault, drop barricades on her, hit skill checks. A failed skill check is heard anywhere.</li>
+                <li><kbd>Space</kbd>: vault, drop pallets, hit skill checks. A failed skill check is heard anywhere.</li>
                 <li><kbd>RMB</kbd> flashlight: blind her for a moment</li>
                 <li>When carried, alternate <kbd>A</kbd> / <kbd>D</kbd> to struggle free</li>
-                <li>Two hits put you down. Hang on a hook too long, or get hooked a second time, and the Entity comes for you: hit its skill checks. A third hook is fatal. <kbd>Space</kbd> on your first hook to try to unhook yourself (3 tries, 4% each).</li>
+                <li>Two hits put you down. The third hook is fatal. <kbd>Space</kbd> on your first hook to try to unhook yourself (3 tries, 4% each).</li>
               </ul>
             </div>
             <div>
@@ -277,7 +277,7 @@
               <h3>Season 2 <small>(from 1 December)</small></h3>
               <p><b>The Pages</b>: no generators; take every page nailed up round the map to power the gates. The killer gets faster and goes silent for a moment after each page. <b>Chaos Shuffle</b>: every minute or so the killer and one survivor swap bodies. <b>The Teddy</b> (Store &gt; Add-ons, this season only): hold <kbd>RMB</kbd> to hold it up; every killer who sees it is pacified for 10s, then once more for 5s.</p>
               <h3>Add-ons</h3>
-              <p>Like in Dead by Daylight, your flashlight takes two <b>add-ons</b> (Store &gt; Add-ons, equip them in the survivor <b>Loadout</b>): the <b>UV Torch</b> blinds faster from farther but drains the battery, a <b>Long-Life Battery</b> lasts longer, lenses widen or focus the beam, and a taser you find in a chest can hold an extra shot. Idea by Ommm and WolfSpider.</p>
+              <p>Your flashlight takes two <b>add-ons</b> (Store &gt; Add-ons, equip them in the survivor <b>Loadout</b>): the <b>UV Torch</b> blinds faster from farther but drains the battery, a <b>Long-Life Battery</b> lasts longer, lenses widen or focus the beam, and a taser you find in a chest can hold an extra shot. Idea by Ommm and WolfSpider.</p>
               <h3>Levels, sidekicks and seasons</h3>
               <p>Every character levels up on their own: each level gives a stat point to spend in <b>Loadout</b>. Killers can bring <b>The Child of Slendrina</b> (Store &gt; Sidekicks): it crawls after you and shrieks when it sees a survivor nearby. <b>Progress</b> shows your ranks and the Season Pass. <b>Two Killers</b> is 2 vs 8.</p>
               <h3>Credits</h3>
@@ -344,7 +344,7 @@ SOFTWARE.</details>
   <div id="pause" class="overlay hidden">
     <div class="dialog">
       <h2>Paused</h2>
-      <p class="hint">Online matches keep running while you're paused.</p>
+      
       <div class="field"><label><span class="pc-only">Mouse</span><span class="touch-word">Look</span> sensitivity</label><input type="range" id="pause-sens" min="0.2" max="3" step="0.05"></div>
       <div class="field"><label>Master volume</label><input type="range" id="pause-vol" min="0" max="1" step="0.01"></div>
       <div class="field cam-block"><label>Camera position <span class="hint-inline pc-only">(third person: the Swap camera shoulder key flips sides in a match)</span></label>

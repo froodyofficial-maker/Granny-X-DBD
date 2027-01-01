@@ -70,7 +70,7 @@ function toSafeMode(why) {
   if (safe || restarting) return false;
   restarting = true;
   log('switching to Safe Graphics mode:', why);
-  splashMsg('Restarting in Safe Graphics mode…', 'Your graphics driver could not run the game, so it will use software graphics.');
+  splashMsg('Restarting in safe graphics mode', 'Your graphics driver could not run the game, so it will use software graphics.');
   try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(safeFlag, 'v' + VERSION + ' ' + why); } catch {}
   const args = [...argv.filter(a => a !== '--gpu' && a !== '--safe-graphics'), '--safe-graphics'];
   // portable .exe: restart the launcher itself, which unpacks a fresh copy (see the note at the top)
@@ -150,7 +150,7 @@ function boot() {
       splash.once('ready-to-show', () => { if (splash && !splash.isDestroyed()) splash.show(); });
       setTimeout(() => { if (splash && !splash.isDestroyed() && !splash.isVisible()) splash.show(); }, 1500);
       splash.on('closed', () => { splash = null; });
-      splash.loadFile(path.join(__dirname, 'splash', 'splash.html'), { query: { v: VERSION, m: safe ? 'Starting in Safe Graphics mode…' : 'Waking Granny up…' } })
+      splash.loadFile(path.join(__dirname, 'splash', 'splash.html'), { query: { v: VERSION, m: safe ? 'Safe graphics mode' : 'Loading' } })
         .catch(e => log('splash load error:', e && e.message));
     } catch (e) { log('splash error:', e && e.message); splash = null; }
   }
@@ -176,7 +176,7 @@ function boot() {
     };
     win.once('ready-to-show', () => show('ready'));
     // slow PCs: keep the splash up and say so; show the window anyway after a while so nobody waits on nothing
-    setTimeout(() => { if (!shown) splashMsg(null, 'First start on this PC can take a little longer…'); }, 12000);
+    setTimeout(() => { if (!shown) splashMsg(null, 'The first start takes longer'); }, 12000);
     setTimeout(() => show('timeout'), 45000);
     win.webContents.on('did-start-loading', () => splashMsg('Loading the house…'));
     win.webContents.on('dom-ready', () => splashMsg('Almost there…'));

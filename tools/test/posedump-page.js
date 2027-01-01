@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { makeKiller, makeSurvivor, animate } from './js/models.js';
 import { loadGranny } from './js/grannyGlb.js';
+import { loadProps } from './js/props.js';
+await loadProps(false);
 import { loadHuman } from './js/human.js';
 import { SURVIVORS } from './js/config.js';
 const clip = (c, f) => ({ who: 'granny', c, f }), surv = (who, st, n = 90) => ({ who, st, n });

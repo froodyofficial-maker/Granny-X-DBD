@@ -24,6 +24,13 @@ function flatNormal(pts) {
   return V().crossVectors(v1, v2).normalize();
 }
 
+// loose triangles light up facet by facet (the bat had a white strip down one side): share the normal between corners in the same place, except across hard edges
+function smooth(g) {
+  const P = g.attributes.position, N = g.attributes.normal, at = new Map(), a = V(), b = V(), r = V(), out = new Float32Array(N.count * 3), s = new THREE.Box3().setFromBufferAttribute(P).getSize(V()).length() / 4000 || 1e-6;
+  for (let i = 0; i < P.count; i++) { const k = Math.round(P.getX(i) / s) + ',' + Math.round(P.getY(i) / s) + ',' + Math.round(P.getZ(i) / s); let l = at.get(k); if (!l) at.set(k, l = []); l.push(i); }
+  for (const l of at.values()) for (const i of l) { a.fromBufferAttribute(N, i); r.set(0, 0, 0); for (const j of l) { b.fromBufferAttribute(N, j); if (a.dot(b) > 0.45) r.add(b); } r.normalize(); out[i * 3] = r.x; out[i * 3 + 1] = r.y; out[i * 3 + 2] = r.z; }
+  N.array.set(out); N.needsUpdate = true;
+}
 // triangles (world space) of one mesh, kept where keep(vertexIndex) is true for all three corners
 function grabTris(mesh, keep, pos, out) {
   const g = mesh.geometry, idx = g.index, n = idx ? idx.count : g.attributes.position.count;
@@ -129,7 +136,7 @@ export function bakeArm(rigRoot, side, opt = {}) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-    geo.applyMatrix4(M); geo.computeVertexNormals();
+    geo.applyMatrix4(M); geo.computeVertexNormals(); smooth(geo);
     const m = mat.clone(); if ('skinning' in m) m.skinning = false;
     m.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; mesh.castShadow = false;

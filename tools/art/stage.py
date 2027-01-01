@@ -100,6 +100,9 @@ def camera(at, to, mm, focus=None, f=2.8, roll=0, shift=(0, 0)):
     return o
 # ---------- skin, cloth, bat ----------
 def film(h, m):
+    if (m['mat'] or '') == 'GrannyBakeLight11' and os.environ.get('SKIN'): # her own full-size sheets (grannyskin.py)
+        t = D.materials.new('granny'); t.use_nodes = True; n, l = t.node_tree.nodes, t.node_tree.links; b = n['Principled BSDF']; q = os.environ['SKIN']; c = n.new('ShaderNodeTexImage'); c.image = im(q + '/new.png'); l.new(c.outputs[0], b.inputs['Base Color']); x = n.new('ShaderNodeTexImage'); x.image = im(q + '/newn.png', False); nm = n.new('ShaderNodeNormalMap'); nm.inputs[0].default_value = 1.5; l.new(x.outputs[0], nm.inputs[1]); l.new(nm.outputs[0], b.inputs['Normal'])
+        r = n.new('ShaderNodeTexImage'); r.image = im(q + '/newr.png', False); l.new(r.outputs[0], b.inputs['Roughness']); b.inputs['Subsurface Weight'].default_value = .06; b.inputs['Subsurface Radius'].default_value = (.01, .004, .002); b.inputs['Sheen Weight'].default_value = .12; return t
     t = D.materials.new(m['mat'] or 'x'); t.use_nodes = True; n, l = t.node_tree.nodes, t.node_tree.links; b = n['Principled BSDF']; k = m['mat'] or ''; b.inputs['Base Color'].default_value = (*m['col'], 1); cloth = k == 'GrannyBakeLight11'; skin = k in ('material', 'GrannyLeg', 'ASHSEN_2') or 'head' in k; src = None
     if m['map']:
         x = n.new('ShaderNodeTexImage'); x.image = cast.image(h, m['map']); x.interpolation = 'Cubic'; src = x.outputs[0]; hs = n.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = .85 if cloth else 1.0; hs.inputs['Value'].default_value = .9 if cloth else .95; l.new(src, hs.inputs['Color']); cur = hs.outputs[0]; tc = n.new('ShaderNodeTexCoord')

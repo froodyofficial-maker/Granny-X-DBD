@@ -588,7 +588,7 @@ export class Game {
       if (e.code === 'Escape') { if (this.endShown) return; this.pause(!this.paused); return; }
       if (e.code === 'Space') this.onSpace();
       if (e.code === 'KeyQ') this.send({ t: 'act', a: 'drop-carry' });
-      if (e.code === 'KeyG' && this.mine() && this.mine().role === 'killer' && this.mine().char === 'granny') { const m = this.mine(); if (m.teleCd <= 0 && !m.tele && m.carry == null) this.creepHeld = true; else this.feed(m.tele ? 'Already creeping…' : m.carry != null ? 'Not while carrying someone.' : `Creep recharging (${Math.ceil(m.teleCd)}s)`); }
+      if (e.code === 'KeyG' && this.mine() && this.mine().role === 'killer' && this.mine().char === 'granny') { const m = this.mine(); if (m.teleCd <= 0 && !m.tele && m.carry == null) this.creepHeld = true; else this.feed(m.tele ? 'Creep is active.' : m.carry != null ? 'Not while carrying someone.' : `Creep recharging (${Math.ceil(m.teleCd)}s)`); }
       
       if (e.code === 'KeyR' && this.mine() && this.mine().role === 'survivor' && this.mine().char === 'spiderman') {
         const m = this.mine();
@@ -679,7 +679,7 @@ export class Game {
       else if (down && me.st === 'ok' && !(me.gtaps > 0)) this.feed('No GTA VI left to throw.');
     } else if (e.button === 2 && me.item === 'teddy') {
       // the Teddy: hold it up (killers who see it are pacified)
-      if (down && me.st === 'ok' && !me.act) { if (me.teddy > 0 && !(me.tedT > 0) && !(me.tedCd > 0)) { me.yaw = this.camYaw; this.send({ t: 'act', a: 'teddy' }); } else if (!(me.teddy > 0)) this.feed('Your Teddy is spent.'); }
+      if (down && me.st === 'ok' && !me.act) { if (me.teddy > 0 && !(me.tedT > 0) && !(me.tedCd > 0)) { me.yaw = this.camYaw; this.send({ t: 'act', a: 'teddy' }); } else if (!(me.teddy > 0)) this.feed('No Teddy uses left.'); }
     } else if (e.button === 2 && me.item === 'taser') {
       // survivor taser: click to fire where you're looking
       if (down && me.st === 'ok' && !me.act && me.tasers > 0) { me.yaw = this.camYaw; this.send({ t: 'act', a: 'taser', yaw: this.camYaw }); }
@@ -1021,13 +1021,13 @@ export class Game {
     c.beginPath(); c.moveTo(C + cx * (R - 26), C + sy * (R - 26)); c.lineTo(C + cx * (R + 16), C + sy * (R + 16)); c.stroke(); c.restore();
     // the key (or the result)
     if (s.res) {
-      c.fillStyle = col; c.font = '600 26px "Bebas Neue", Oswald, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = col; c.font = '400 28px Head, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(s.res === 'great' ? 'GREAT' : s.res === 'good' ? 'GOOD' : 'FAILED', C, C);
     } else {
       const label = MOBILE ? 'TAP' : KL(KB_SETTINGS, 'space').toUpperCase(), w = Math.max(54, label.length * 13 + 22);
       c.fillStyle = 'rgba(10,8,8,0.75)'; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 1.5;
       c.beginPath(); c.roundRect(C - w / 2, C - 15, w, 30, 5); c.fill(); c.stroke();
-      c.fillStyle = '#ffffff'; c.font = '600 18px "Barlow Condensed", Oswald, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#ffffff'; c.font = '500 19px Text, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(label, C, C + 1);
     }
     c.globalAlpha = 1;
@@ -1769,14 +1769,14 @@ export class Game {
     const mine = victim.id === this.myId || K.id === this.myId;
     const bloodAt = (n, y = 1.1) => { this.blood.spawn(pos.x, pos.y + y, pos.z, n, 0x6a0303, 3.2, 1.4, -9.8, 1.4); this.blood.spawn(pos.x, pos.y + y, pos.z, Math.floor(n / 3), 0x3a0101, 1.2, 1.4, -9.8, 0.5); if (this.decals) this.decals.add(pos.x + (Math.random() - 0.5) * 0.6, pos.z + (Math.random() - 0.5) * 0.6, 0.9 + n / 80, Math.random() < 0.5 ? 0 : 2); };
     if (ch === 'chucky') {
-      once('hi', 0.03, () => { sound.play('laugh', pos.x, pos.z); if (mine) this.feed('"We\'re friends till the end!"', 'big'); });
+      once('hi', 0.03, () => { sound.play('laugh', pos.x, pos.z);  });
       once('scream', 0.2, () => sound.play('scream', pos.x, pos.z, { pitch, len: 1.6 }));
       for (let i = 0; i < 7; i++) once('stab' + i, 0.3 + i * 0.075, () => { bloodAt(25, 0.25); sound.play('thunk', pos.x, pos.z); if (mine) this.shake = 0.4 + i * 0.06; });
       once('done', 0.92, () => { sound.play('laugh', pos.x, pos.z); if (mine) this.flash = 0.6; });
     } else if (ch === 'granny') {
       // Bedtime Trap: forced to their knees, a trap is set in front of them, face shoved into it
       const F = fwd(K.yaw || 0);
-      once('kneel', 0.04, () => { sound.play('thud', pos.x, pos.z); if (mine) this.feed('"Time for bed…"', 'big'); });
+      once('kneel', 0.04, () => { sound.play('thud', pos.x, pos.z);  });
       once('set', 0.14, () => {
         if (this.execTrap) this.scene.remove(this.execTrap);
         const g = makeExecTrap(); g.position.set(pos.x + F.x * 0.78, 0.02, pos.z + F.z * 0.78); g.rotation.y = K.yaw || 0;
@@ -1793,11 +1793,11 @@ export class Game {
       });
       if (this.execTrap && this.execTrap.userData.close) this.execTrap.userData.close(Math.max(0, Math.min(0.9, (f - 0.53) / 0.03 * 0.9)));
       if (f > 0.56 && f < 0.85 && Math.random() < 0.3) this.blood.spawn(pos.x + F.x * 0.78, 0.15, pos.z + F.z * 0.78, 3, 0x5a0404, 0.5, 1, -9, 0.3);
-      once('done', 0.9, () => { if (mine) this.feed('"Sweet dreams."', 'big'); });
+      once('done', 0.9, () => {  });
     } else if (ch === 'bateman') {
-      once('lecture', 0.04, () => { if (mine) this.feed('"Do you like Huey Lewis and the News?"', 'big'); });
+      once('lecture', 0.04, () => {  });
       once('scream', 0.22, () => sound.play('scream', pos.x, pos.z, { pitch, len: 1.2 }));
-      once('hip', 0.35, () => { if (mine) this.feed('"Hip to be square!"', 'big'); sound.play('swing', pos.x, pos.z); });
+      once('hip', 0.35, () => {  sound.play('swing', pos.x, pos.z); });
       once('chop1', 0.5, () => { bloodAt(80); sound.play('thunk', pos.x, pos.z); sound.play('hit', pos.x, pos.z, { pitch, down: true }); if (mine) this.shake = 0.7; });
       once('chop2', 0.72, () => { bloodAt(130); sound.play('thunk', pos.x, pos.z); if (mine) { this.shake = 1; this.flash = 0.8; } });
       once('drop', 0.9, () => sound.play('drop', pos.x, pos.z));
@@ -1817,7 +1817,7 @@ export class Game {
       once('lift', 0.45, () => sound.play('thud', pos.x, pos.z));
       if (f > 0.55 && f < 0.95) this.smoke.spawn(pos.x, pos.y + 0.6, pos.z, 2, 0x050505, 0.5, 2.2, 0.4, 0.5);
       if (f > 0.3 && f < 0.6 && Math.random() < 0.35) this.blood.spawn(pos.x, pos.y + 0.9, pos.z, 2, 0x5a0404, 0.4, 1, -9, 0.2);
-      once('gone', 0.9, () => { sound.play('sacrifice'); if (mine) this.feed('HEADCOUNT MUST BE MAINTAINED.', 'big'); });
+      once('gone', 0.9, () => { sound.play('sacrifice');  });
     } else {
       once('raise', 0.05, () => sound.play('swing', pos.x, pos.z));
       once('stab', 0.32, () => { bloodAt(90, 0.3); sound.play('thunk', pos.x, pos.z); sound.play('scream', pos.x, pos.z, { pitch, len: 1.5 }); if (mine) { this.shake = 0.9; this.flash = 0.6; } });
@@ -1836,7 +1836,7 @@ export class Game {
     const V = (x, y, z) => new THREE.Vector3(x, y, z), KJ = rigOf(kc.rig);
     const at = (r, u, d) => V(kc.x + Rt.x * r + F.x * d, gy + u, kc.z + Rt.z * r + F.z * d); // killer's frame -> world
     const jw = (n, up = 0, off = null) => { const j = R.j && R.j[n]; let v; if (j) { v = off ? V(...off).applyMatrix4((j.updateWorldMatrix(true, false), j.matrixWorld)) : j.getWorldPosition(V()); } else v = V(pos.x, pos.y + 1.2, pos.z); v.y += up; return v; };
-    const say = t => { if (mine) this.feed(t, 'big'); };
+    const say = () => {}; // (2.1: no spoken lines)
     const hard = (s = 1, stop = 0.22) => { if (mine) { this.shake = Math.max(this.shake, s); this.hitStop = Math.max(this.hitStop || 0, stop); } };
     const KG = this.sheets || kc.rig.kGore !== undefined ? (kc.rig.kGore !== undefined ? kc.rig.kGore : this.sheets ? killerBlood(kc.rig, [KJ.R[2], KJ.L[2], KJ.spine2 || KJ.spine]) : null) : null;
     const stain = (...bones) => { if (KG) for (const [b, r2, k] of bones) if (b) KG.on(b, r2, k); if (K.id === this.myId && this.view) this.view.userData.bloody = 1; };
@@ -2385,10 +2385,10 @@ this.earX = me.x; this.earZ = me.z;
         case 'swing': { const p = S && playerById(S, e.id); if (p) sound.play('swing', p.x, p.z); break; }
         case 'phase': { const p = S && playerById(S, e.id); this.sparks.spawn(e.x, 1.2, e.z, 50, 0x7aff4a, 2.2, 1.2, 0.4, 1); sound.play('fade', e.x, e.z, { on: true }); break; }
         case 'slimespit': this.sparks.spawn(e.x, 0.3, e.z, 40, 0x7aff4a, 2, 0.8, 0.3, 1); sound.play('drop', e.x, e.z); break;
-        case 'slimed': if (e.id === this.myId) { this.feed('You ran through slime! Slowed and revealed.', 'big'); this.flash = 0.3; } break;
+        case 'slimed': if (e.id === this.myId) { this.feed('Slimed: slowed and revealed.', 'big'); this.flash = 0.3; } break;
         case 'chest': {
           const c = this.M.chests && this.M.chests[e.id]; if (c) sound.play('chest', c.x, c.z);
-          if (e.by === this.myId) this.feed('The chest holds a ' + (ITEMS[e.item] || ITEMS.flashlight).name + (e.item === 'taser' ? '! Rare find.' : '.') + ' Hold E to swap it for yours.', e.item === 'taser' ? 'big' : '');
+          if (e.by === this.myId) this.feed('The chest holds a ' + (ITEMS[e.item] || ITEMS.flashlight).name + (e.item === 'taser' ? '.' : '.') + ' Hold E to swap it for yours.', e.item === 'taser' ? 'big' : '');
           break;
         }
         case 'chestswap': {
@@ -2404,10 +2404,10 @@ this.earX = me.x; this.earZ = me.z;
             const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xf2f2ea, transparent: true, opacity: 0.95, depthWrite: false })); line.frustumCulled = false;
             this.scene.add(line); (this.strands ||= []).push({ line, id: e.id, ax: e.ax, az: e.az, ay: e.up ? 3.2 : 1.6, t: 0 });
           }
-          if (e.id === this.myId) this.feed(e.up ? 'Thwip! Up you go.' : 'Thwip!');
+          if (e.id === this.myId) this.feed(e.up ? '' : '');
           break;
         }
-        case 'perch': if (e.id === this.myId) this.feed('Perched up high for 5s: the killer can\'t reach you. Press F to swing on.', 'big'); break;
+        case 'perch': if (e.id === this.myId) this.feed('Out of reach for 5s. F to swing.', 'big'); break;
         case 'web': {
           // a pale strand shot from the wrist, and a splat where it lands
           const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(e.x, 1.35, e.z), new THREE.Vector3(e.tx, e.hit ? 1.3 : 1.1, e.tz)]);
@@ -2422,8 +2422,8 @@ this.earX = me.x; this.earZ = me.z;
         }
         case 'webhit': {
           sound.play('thunk', e.x, e.z);
-          if (e.id === this.myId) { this.feed(e.freed != null ? 'Webbed! You dropped ' + name(e.freed) + '.' : 'Webbed! You are stuck in it.', 'big'); this.shake = 0.4; }
-          else if (e.by === this.myId) this.feed(e.freed != null ? 'Thwip! ' + name(e.id) + ' dropped ' + name(e.freed) + '!' : 'Thwip! ' + name(e.id) + ' is webbed and slowed.', 'big');
+          if (e.id === this.myId) { this.feed(e.freed != null ? 'Webbed! You dropped ' + name(e.freed) + '.' : 'Webbed.', 'big'); this.shake = 0.4; }
+          else if (e.by === this.myId) this.feed(e.freed != null ? name(e.id) + ' dropped ' + name(e.freed) + '!' : name(e.id) + ' is webbed and slowed.', 'big');
           else if (e.freed === this.myId) this.feed('Spider-Man webbed the killer: you are free!', 'big');
           break;
         }
@@ -2438,15 +2438,15 @@ this.earX = me.x; this.earZ = me.z;
         }
         case 'tazed': {
           const K = S && playerById(S, e.id); if (K) sound.play('zap', K.x, K.z, { len: 1.2 });
-          if (e.id === this.myId) { this.feed('You were tazed!', 'big'); this.shake = 0.8; this.flash = 0.3; }
-          else if (e.by === this.myId) this.feed('Direct hit! ' + name(e.id) + ' is electrocuted.', 'big');
+          if (e.id === this.myId) { this.feed('Tasered.', 'big'); this.shake = 0.8; this.flash = 0.3; }
+          else if (e.by === this.myId) this.feed(name(e.id) + ' stunned.', 'big');
           break;
         }
         case 'taserdead': if (e.id === this.myId) this.feed('Your Taser is out of shots. Swap it at a chest.'); break;
         case 'trapset': break;
         case 'trapped': {
           const by = S && playerById(S, e.by);
-          this.feed(`The killer is stunned!`, e.by === this.myId || e.id === this.myId ? 'big' : '');
+          this.feed(`The killer is stunned.`, e.by === this.myId || e.id === this.myId ? 'big' : '');
           this.sparks.spawn(e.x, 0.4, e.z, 80, 0xffe080, 3, 1.2, 0.3, 1.5); this.sparks.spawn(e.x, 0.6, e.z, 60, 0x60c0ff, 2.5, 1.6, -0.5, 1.2);
           sound.play('fade', e.x, e.z, { on: false }); break;
         }
@@ -2456,7 +2456,7 @@ this.earX = me.x; this.earZ = me.z;
           const k = S && playerById(S, e.id); if (k) { this.sparks.spawn(k.x, 2.1, k.z, 40, 0xfff6d8, 2.2, 0.6, 0.2); sound.play('fade', k.x, k.z, { on: false }); }
           break;
         }
-        case 'flashdead': if (e.id === this.myId) { this.feed('Your flashlight battery is dead.'); this.flashHeld = false; } break;
+        case 'flashdead': if (e.id === this.myId) { this.feed('Flashlight battery empty.'); this.flashHeld = false; } break;
         case 'swap': if (e.from === this.myId) this.switchTo(e.to); break; // silent (Possession, Soul Split)
         case 'split':
           this.sparks.spawn(e.x, 0.5, e.z, 90, 0xff3a1a, 3, 1.5, 0.4, 1.4); this.smoke.spawn(e.x, 0.6, e.z, 14, 0x200808, 1.2, 2.2, 0.5, 0.8);
@@ -2503,28 +2503,28 @@ this.earX = me.x; this.earZ = me.z;
           break;
         }
         case 'chainthrow': sound.play('throw', e.x, e.z); sound.play('kick', e.x, e.z); break;
-        case 'chainhit': sound.play('thud', e.x, e.z); this.blood.spawn(e.x, 1.2, e.z, 30, 0x6a0505, 2.4, 1.2, -9, 1.2); if (e.id === this.myId) { this.shake = 0.8; this.feed('Hooked! You are being reeled in.', 'big'); } break;
+        case 'chainhit': sound.play('thud', e.x, e.z); this.blood.spawn(e.x, 1.2, e.z, 30, 0x6a0505, 2.4, 1.2, -9, 1.2); if (e.id === this.myId) { this.shake = 0.8; this.feed('Hooked.', 'big'); } break;
         case 'chaingrab': sound.play('kick', e.x, e.z); this.sparks.spawn(e.x, 1.25, e.z, 20, 0xffd080, 3, 0.5, -9); break;
         case 'nightfall': {
           sound.play(e.on ? 'lightsout' : 'lightson');
-          if (e.on) { sound.play('fade', e.x, e.z, { on: true }); if (me && me.role === 'survivor') this.feed('Night falls. You can no longer hear him coming…', 'big'); else if (e.id === this.myId) this.feed('Nightfall: silent for 8s.'); }
+          if (e.on) { sound.play('fade', e.x, e.z, { on: true }); if (me && me.role === 'survivor') this.feed('Nightfall: you cannot hear him for 8s.', 'big'); else if (e.id === this.myId) this.feed('Nightfall: silent for 8s.'); }
           break;
         }
         case 'lightsout': {
           sound.play(e.on ? 'lightsout' : 'lightson');
-          if (e.on && me && me.role === 'survivor') this.feed('The lights go out…', 'big');
+          if (e.on && me && me.role === 'survivor') this.feed('Lights out.', 'big');
           break;
         }
         case 'lantern': sound.play('lantern', e.x, e.z); this.sparks.spawn(e.x + 0.34, 1.45, e.z, 25, 0x6aff8a, 1.5, 1, 0.5); break;
         case 'snuff': sound.play('snuff', e.x, e.z); this.smoke.spawn(e.x + 0.34, 1.5, e.z, 6, 0x1a2a1a, 0.6, 2, 0.5, 0.4); if (e.by) this.feed(name(e.by) + ' snuffed a cursed lantern.'); break;
         case 'tele': this.smoke.spawn(e.x, 1, e.z, 18, 0x0a2a12, 1.2, 2, 0.5, 1); this.sparks.spawn(e.x, 1.2, e.z, 40, 0x5aff7a, 2, 1.2, 0.5); sound.play('fade', e.x, e.z, { on: true }); if (e.id === this.myId) this.teleFx = 1; break;
-        case 'tele-end': if (e.haunt) { this.smoke.spawn(e.x, 1, e.z, 26, 0x0c1014, 1.2, 2.2, 0.5, 1.1); sound.play('fade', e.x, e.z, { on: false }); const me4 = this.mine(); if (me4 && me4.role === 'survivor' && dist(me4, e) < 10) { this.feed('She is right behind you…', 'big'); this.shake = 0.25; } break; } this.smoke.spawn(e.x, 1, e.z, 18, 0x0a2a12, 1.2, 2, 0.5, 1); this.sparks.spawn(e.x, 1.2, e.z, 50, 0x5aff7a, 2.5, 1.2, 0.5); sound.play('fade', e.x, e.z, { on: false }); break;
-        case 'marked': if (e.id === this.myId) this.feed('You have been Marked — the Harrower can see you.', 'big'); break;
+        case 'tele-end': if (e.haunt) { this.smoke.spawn(e.x, 1, e.z, 26, 0x0c1014, 1.2, 2.2, 0.5, 1.1); sound.play('fade', e.x, e.z, { on: false }); const me4 = this.mine(); if (me4 && me4.role === 'survivor' && dist(me4, e) < 10) { this.feed('She is behind you.', 'big'); this.shake = 0.25; } break; } this.smoke.spawn(e.x, 1, e.z, 18, 0x0a2a12, 1.2, 2, 0.5, 1); this.sparks.spawn(e.x, 1.2, e.z, 50, 0x5aff7a, 2.5, 1.2, 0.5); sound.play('fade', e.x, e.z, { on: false }); break;
+        case 'marked': if (e.id === this.myId) this.feed('Marked: the killer can see you.', 'big'); break;
         case 'msg': this.feed(e.text); break;
         case 'gen': for (const p of S.players) if (p.role === 'survivor' && Math.hypot(p.x - e.x, p.z - e.z) < 3) this.petReact(p.id, 'cheer', 2);
           sound.play('gen', e.x, e.z);
           this.sparks.spawn(e.x, 1.6, e.z, 60, 0xffc060, 4, 1.2, -6);
-          if (S.mode !== 'pages') this.feed(e.left > 0 ? `A generator has been repaired. ${e.left} to go.` : 'All required generators repaired!');
+          if (S.mode !== 'pages') this.feed(e.left > 0 ? `Generator repaired. ${e.left} left.` : 'All generators repaired.');
           if (me && me.role === 'killer') this.marker(e.x, 1.5, e.z, 'gen'); // the killer sees where it was finished
           break;
         case 'genfail': {
@@ -2537,18 +2537,18 @@ this.earX = me.x; this.earZ = me.z;
           break;
         }
         case 'noise': if (me && me.role === 'killer') this.marker(e.x, 1.2, e.z, 'noise'); break;
-        case 'powered': sound.play('powered'); this.feed('The exit gates are powered! Escape before the night closes in.', 'big'); break;
-        case 'gateopen': { const g = this.M.gates[e.id]; sound.play('gateopen', g.x, g.z); this.feed('An exit gate has been opened!', 'big'); break; }
+        case 'powered': sound.play('powered'); this.feed('The exit gates have power.', 'big'); break;
+        case 'gateopen': { const g = this.M.gates[e.id]; sound.play('gateopen', g.x, g.z); this.feed('An exit gate is open.', 'big'); break; }
         case 'escaped': sound.play('escaped'); this.feed(name(e.id) + ' escaped.'); this.petReact(e.id, 'cheer', 3); break;
         case 'infected': {
           this.sparks.spawn(e.x, 0.6, e.z, 60, 0x9aff3a, 3, 1.6, 0.4, 1.2); this.smoke.spawn(e.x, 0.8, e.z, 12, 0x1a3a10, 1, 2.5, 0.6, 0.8);
           sound.play('caged', e.x, e.z);
-          if (e.id === this.myId) { this.feed('You have turned! Hunt down the survivors.', 'big'); this.flash = 0.8; this.shake = 1; }
+          if (e.id === this.myId) { this.feed('You are a killer now.', 'big'); this.flash = 0.8; this.shake = 1; }
           break;
         }
         case 'pounce': sound.play('swing', e.x, e.z); sound.play('grunt', e.x, e.z, { pitch: 1.6 }); break;
-        case 'pounce-hit': sound.play('hit', e.x, e.z); this.blood.spawn(e.x, 1.0, e.z, 45, 0x6a0303, 3, 1.2, -9.8, 1.2); if (e.id === this.myId) { this.shake = 0.9; this.flash = 0.5; this.feed(((this.S.players.find(q => q.id === e.by) || {}).char === 'nosferatu' ? 'Nosferatu leapt on you!' : 'Chucky pounced on you!'), 'big'); } break;
-        case 'pounce-wall': sound.play('thud', e.x, e.z); this.sparks.spawn(e.x, 0.6, e.z, 12, 0xffffff, 2, 0.4, -6); if (e.id === this.myId) { this.shake = 0.7; this.feed('You slammed into a wall.'); } break;
+        case 'pounce-hit': sound.play('hit', e.x, e.z); this.blood.spawn(e.x, 1.0, e.z, 45, 0x6a0303, 3, 1.2, -9.8, 1.2); if (e.id === this.myId) { this.shake = 0.9; this.flash = 0.5; this.feed(((this.S.players.find(q => q.id === e.by) || {}).char === 'nosferatu' ? 'Hit by Nosferatu.' : 'Hit by Chucky.'), 'big'); } break;
+        case 'pounce-wall': sound.play('thud', e.x, e.z); this.sparks.spawn(e.x, 0.6, e.z, 12, 0xffffff, 2, 0.4, -6); if (e.id === this.myId) { this.shake = 0.7; this.feed('You hit a wall.'); } break;
         case 'pounce-land': sound.play('thud', e.x, e.z); break;
         case 'bearset': sound.play('trapset', e.x, e.z); if (e.id === this.myId) this.feed('Bear trap set.'); break;
         case 'bearfail': if (e.id === this.myId) this.feed('No room for a trap here.'); break;
@@ -2561,15 +2561,15 @@ this.earX = me.x; this.earZ = me.z;
         case 'beam': if (e.on) sound.play('fade', undefined, undefined, { on: true, vol: 0.5 }); break;
         case 'spotted': {
           const tp = S && playerById(S, e.id);
-          if (e.id === this.myId) { this.feed("Angeline's eyes found you: her next hit puts you down.", 'big'); this.flash = 0.25; this.spotFx = 1; }
-          else if (e.by === this.myId) this.feed(name(e.id) + ' is Spotted: one hit downs them.');
+          if (e.id === this.myId) { this.feed("Spotted: her next hit downs you.", 'big'); this.flash = 0.25; this.spotFx = 1; }
+          else if (e.by === this.myId) this.feed(name(e.id) + ' is Spotted.');
           if (tp) this.sparks.spawn(tp.x, 1.5, tp.z, 24, 0xffd23a, 1.6, 0.8, 0.5);
           break;
         }
         case 'lullaby': {
           sound.play('whisper', e.x, e.z, { vol: 1 });
-          if (e.id === this.myId) this.feed(e.ids.length ? `Lullaby: ${e.ids.length} of them can't run.` : 'Lullaby… nobody close enough to hear it.');
-          else if (e.ids.includes(this.myId)) this.feed("You hear her humming. You're too drowsy to run.", 'big');
+          if (e.id === this.myId) this.feed(e.ids.length ? `Lullaby: ${e.ids.length} in range.` : 'Lullaby: nobody in range.');
+          else if (e.ids.includes(this.myId)) this.feed("Lullaby: you cannot run for 5s.", 'big');
           this.smoke.spawn(e.x, 1.2, e.z, 20, 0x3a2a5a, 2.2, 1.6, 0.2, 1.2);
           break;
         }
@@ -2577,29 +2577,29 @@ this.earX = me.x; this.earZ = me.z;
           const me3 = this.mine();
           if (e.on) {
             sound.play('whisper', e.x, e.z, { vol: 1 }); sound.play('scream', e.x, e.z, { pitch: 0.55, len: 0.9 });
-            if (e.id === this.myId) this.feed('Cursed Gaze: whoever looks at you now is yours.', 'big');
-            else if (me3 && me3.role === 'survivor') this.feed("Slendrina's eyes are open. Don't look at her.", 'big');
+            if (e.id === this.myId) this.feed('Cursed Gaze active.', 'big');
+            else if (me3 && me3.role === 'survivor') this.feed("Don't look at Slendrina.", 'big');
           }
           break;
         }
-        case 'cursed': if (e.id === this.myId) { this.feed('You looked at her. You are Cursed.', 'big'); this.shake = 0.3; } break;
-        case 'doomed': if (e.id === this.myId) { this.feed('The curse is complete: her next hit puts you down.', 'big'); this.flash = 0.4; sound.play('whisper', undefined, undefined, { vol: 1 }); } else if (e.by === this.myId) this.feed(name(e.id) + ' is fully Cursed: one hit puts them down.'); break;
+        case 'cursed': if (e.id === this.myId) { this.feed('Cursed.', 'big'); this.shake = 0.3; } break;
+        case 'doomed': if (e.id === this.myId) { this.feed('Her next hit downs you.', 'big'); this.flash = 0.4; sound.play('whisper', undefined, undefined, { vol: 1 }); } else if (e.by === this.myId) this.feed(name(e.id) + ' can be downed in one hit.'); break;
         case 'bearclose': sound.play('trap', e.x, e.z); break;
         case 'bearsnap': {
           sound.play('trap', e.x, e.z); sound.play('scream', e.x, e.z, { pitch: pitchOf(e.id), len: 1.2 });
           this.blood.spawn(e.x, 0.3, e.z, 40, 0x6a0303, 2.2, 0.8, -9.8, 1); if (this.decals) this.decals.add(e.x, e.z, 0.7, 0);
           const bm = this.bearMeshes && [...this.bearMeshes.values()].find(m => Math.hypot(m.position.x - e.x, m.position.z - e.z) < 0.2);
           { const g = makeExecTrap(), tp = S && playerById(S, e.id); g.position.set(e.x, (tp && tp.fl ? heightAt(this.M, tp) : 0) + 0.02, e.z); g.rotation.y = bm ? bm.rotation.y : 0; this.scene.add(g); (this.snapTraps ||= []).push({ g, t: 0 }); }
-          if (e.id === this.myId) { this.feed('You stepped in a bear trap!', 'big'); this.shake = 0.7; this.flash = 0.4; }
+          if (e.id === this.myId) { this.feed('Caught in a bear trap.', 'big'); this.shake = 0.7; this.flash = 0.4; }
           else if (e.by === this.myId) this.feed(name(e.id) + ' is caught in your trap.', 'big');
           this.petReact(e.id, 'panic', 2.5);
           void bm; break;
         }
         case 'hearyou': {
           const p = S && playerById(S, e.id);
-          if (e.id === this.myId) this.feed(e.ids.length ? `You hear ${e.ids.length} of them. Your next hit on them puts them down.` : 'Silence. For now.');
-          else if (this.mine() && e.ids.includes(this.myId)) { this.feed('Granny heard you! Her next hit will put you down.', 'big'); this.shake = 0.3; sound.play('fade', e.x, e.z, { on: true }); }
-          else if (this.mine() && this.mine().role === 'survivor') { this.feed('Granny is listening… keep quiet.', 'big'); sound.play('fade', p ? p.x : e.x, p ? p.z : e.z, { on: true }); }
+          if (e.id === this.myId) this.feed(e.ids.length ? `Heard ${e.ids.length}. Your next hit downs them.` : 'Nobody heard.');
+          else if (this.mine() && e.ids.includes(this.myId)) { this.feed('Granny heard you. Her next hit downs you.', 'big'); this.shake = 0.3; sound.play('fade', e.x, e.z, { on: true }); }
+          else if (this.mine() && this.mine().role === 'survivor') { this.feed('Granny is listening.', 'big'); sound.play('fade', p ? p.x : e.x, p ? p.z : e.z, { on: true }); }
           break;
         }
         case 'rush': {
@@ -2619,7 +2619,7 @@ this.earX = me.x; this.earZ = me.z;
             this.blood.spawn(e.ex, 1.2, e.ez, 14 + e.dmg, 0x6a0303, 2.2, 1.0, -9.8, 0.8);
             const tgt = S && playerById(S, e.to);
             if (e.to === this.myId) { this.shake = 0.35 + e.dmg / 60; this.flash = 0.18 + e.dmg / 120; this.feed(`Shot from ${e.d}m: -${e.dmg} (${tgt ? Math.max(0, tgt.shp ?? 100) : '?'} left)`); }
-            if (e.id === this.myId) this.feed(`Hit ${tgt ? tgt.name : ''} from ${e.d}m: ${e.dmg} damage${e.d < 8 ? ' (too close: back off for more)' : ''}`);
+            if (e.id === this.myId) this.feed(`Hit ${tgt ? tgt.name : ''} from ${e.d}m: ${e.dmg} damage${e.d < 8 ? '' : ''}`);
           } else if (e.id === this.myId) this.feed('Missed.');
           if (e.id === this.myId) { this.shake = Math.max(this.shake, 0.45); if (this.view) this.view.userData.recoil = 1; }
           break;
@@ -2631,8 +2631,8 @@ this.earX = me.x; this.earZ = me.z;
         }
         case 'bodyswap': {
           for (const [x, z] of [[e.x0, e.z0], [e.x1, e.z1]]) { this.smoke.spawn(x, 0.8, z, 22, 0x0a0a0a, 1.0, 1.8, 0.4, 0.9); sound.play('fade', x, z, { on: true }); }
-          if (e.id === this.myId) { this.teleFx = 1; this.feed('Body Swap!'); }
-          else if (this.mine() && this.mine().role === 'survivor' && Math.hypot(this.mine().x - e.x1, this.mine().z - e.z1) < 20) this.feed('Granny crawled out of nowhere…', 'big');
+          if (e.id === this.myId) { this.teleFx = 1; this.feed('Body Swap.'); }
+          else if (this.mine() && this.mine().role === 'survivor' && Math.hypot(this.mine().x - e.x1, this.mine().z - e.z1) < 20) this.feed('Granny swapped with Spider Mom.', 'big');
           break;
         }
         case 'rushvault': sound.play('break', e.x, e.z); this.sparks.spawn(e.x, 1.2, e.z, 20, 0xc8b090, 2, 0.6, -8, 0.6); if (e.id === this.myId) this.shake = 0.5; break;
@@ -2646,7 +2646,7 @@ this.earX = me.x; this.earZ = me.z;
         }
         case 'rushwall': {
           sound.play('thud', e.x, e.z); sound.play('stun', e.x, e.z);
-          if (e.id === this.myId) { this.feed('Into the wall!'); this.shake = 0.9; }
+          if (e.id === this.myId) { this.feed('You hit a wall.'); this.shake = 0.9; }
           break;
         }
         case 'creep': {
@@ -2657,14 +2657,14 @@ this.earX = me.x; this.earZ = me.z;
         // ---- Slendrina's Father ----
         case 'lash': {
           this.lashFx(e); sound.play('whisper', e.x, e.z, { pitch: 0.6 });
-          if (e.hit === this.myId) { this.shake = 0.5; this.feed('The tendrils caught you!', 'big'); }
-          else if (e.id === this.myId && e.hit == null) this.feed('The lash missed.');
+          if (e.hit === this.myId) { this.shake = 0.5; this.feed('Hit by Tendril Lash.', 'big'); }
+          else if (e.id === this.myId && e.hit == null) this.feed('Missed.');
           break;
         }
         case 'fstep': {
           const kc = this.chars.get(e.id); if (kc) kc.rig.setOpacity && kc.rig.setOpacity(0.25);
           this.smoke.spawn(e.x, 1.3, e.z, 18, 0x060606, 1.2, 1.2, 0.3, 1);
-          if (e.to === this.myId) { sound.play('whisper', e.x, e.z, { pitch: 0.5 }); this.feed('Something is behind you.', 'big'); }
+          if (e.to === this.myId) { sound.play('whisper', e.x, e.z, { pitch: 0.5 }); this.feed('He is behind you.', 'big'); }
           break;
         }
         case 'fstep-end': {
@@ -2682,23 +2682,23 @@ this.earX = me.x; this.earZ = me.z;
           break;
         }
         case 'peppered': {
-          if (e.id === this.myId) { this.feed(`Pepper spray! You're blinded for ${e.t}s.`, 'big'); this.shake = 0.5; }
-          else if (e.by === this.myId) this.feed(`Right in the eyes: ${name(e.id)} is blinded for ${e.t}s.`, 'big');
+          if (e.id === this.myId) { this.feed(`Blinded for ${e.t}s.`, 'big'); this.shake = 0.5; }
+          else if (e.by === this.myId) this.feed(`${name(e.id)} blinded for ${e.t}s.`, 'big');
           { const kc = this.chars.get(e.id); if (kc) sound.play('grunt', kc.x, kc.z); }
           break;
         }
         case 'pepperdead': if (e.id === this.myId) this.feed('Your Pepper Spray is empty. Swap it at a chest.'); break;
         case 'pacify': {
-          if (e.id === this.myId) { this.feed(`A Teddy! You're pacified for ${e.t}s.`, 'big'); this.shake = 0.3; }
-          else if (e.by === this.myId) this.feed(`${name(e.id)} saw your Teddy: pacified for ${e.t}s!`, 'big');
-          else this.feed(`${name(e.by)}'s Teddy pacified ${name(e.id)}.`);
+          if (e.id === this.myId) { this.feed(`Stunned by a Teddy for ${e.t}s.`, 'big'); this.shake = 0.3; }
+          else if (e.by === this.myId) this.feed(`${name(e.id)} stunned for ${e.t}s.`, 'big');
+          else this.feed(`${name(e.by)}'s Teddy stunned ${name(e.id)}.`);
           sound.play('stun', e.x, e.z);
           break;
         }
-        case 'teddygone': if (e.id === this.myId) this.feed('Your Teddy is spent for this match.'); break;
+        case 'teddygone': if (e.id === this.myId) this.feed('No Teddy uses left.'); break;
         // 1.6.0: Sawed-Off (Grandpa perk)
-        case 'sawing': if (e.id === this.myId) this.feed('Every generator is done: sawing the barrel off…', 'big'); else if (me && me.role === 'survivor') this.feed('You hear a hacksaw somewhere…'); sound.play('chainsaw', e.x, e.z, { pitch: 1.8, vol: 0.4 }); break;
-        case 'sawedoff': if (e.id === this.myId) this.feed('Sawed-Off: two quick shots, 12m, deadlier up close.', 'big'); else this.feed(`${name(e.id)} sawed off his shotgun!`, 'big'); break;
+        case 'sawing': if (e.id === this.myId) this.feed('Sawing the barrel off.', 'big'); else if (me && me.role === 'survivor') this.feed('Grandpa is sawing off his shotgun.'); sound.play('chainsaw', e.x, e.z, { pitch: 1.8, vol: 0.4 }); break;
+        case 'sawedoff': if (e.id === this.myId) this.feed('Sawed-Off: two shots, 12m range.', 'big'); else this.feed(`${name(e.id)} sawed off his shotgun.`, 'big'); break;
         // 1.5.3: GTA VI (PlayStation), collectables
         case 'psthrow': sound.play('throw', e.x, e.z, { pitch: 1.3 }); break;
         case 'psland': sound.play('thunk', e.x, e.z); break;
@@ -2712,35 +2712,35 @@ this.earX = me.x; this.earZ = me.z;
         }
         case 'coll': {
           const C = COLL[e.c], nm = C ? C.name : 'a collectable';
-          if (e.by === this.myId) { this.feed(`You found ${nm}! (Profile > Collectables)`, 'big'); sound.play('escaped'); try { dispatchEvent(new CustomEvent('gdbd-coll', { detail: { c: e.c } })); } catch {} }
-          else if (C && C.rarity === 'legendary') this.feed(`${name(e.by)} found ${nm}!`);
+          if (e.by === this.myId) { this.feed(`Found: ${nm}`, 'big'); sound.play('escaped'); try { dispatchEvent(new CustomEvent('gdbd-coll', { detail: { c: e.c } })); } catch {} }
+          else if (C && C.rarity === 'legendary') this.feed(`${name(e.by)} found ${nm}.`);
           else sound.play('pickup', e.x, e.z, { pitch: 1.5 });
           break;
         }
         case 'page': {
           sound.play('whisper', this.M.gens[e.id].x, this.M.gens[e.id].z, { pitch: 0.7 });
-          this.feed(`${e.n} / ${e.of} pages${e.n >= e.of ? ': the gates have power!' : ''}`, 'big');
+          this.feed(`${e.n} / ${e.of} pages${e.n >= e.of ? '. The gates have power.' : ''}`, 'big');
           if (me && me.role === 'survivor') this.staticK = 0.6; // (the static flares: he heard)
           break;
         }
-        case 'shufwarn': this.feed('CHAOS SHUFFLE in 3…', 'big'); sound.play('whisper', me ? me.x : 0, me ? me.z : 0, { pitch: 0.5 }); break;
+        case 'shufwarn': this.feed('Shuffle in 3', 'big'); sound.play('whisper', me ? me.x : 0, me ? me.z : 0, { pitch: 0.5 }); break;
         case 'shuffle': {
           this.teleFx = 1; this.shake = 0.5; sound.play('roar', me ? me.x : 0, me ? me.z : 0, { vol: 0.5 });
-          if (e.a === this.myId || e.b === this.myId) { const m2 = this.mine(); this.feed(m2 && m2.role === 'killer' ? 'CHAOS SHUFFLE: you are the killer now. Hunt!' : 'CHAOS SHUFFLE: you are a survivor now. Run!', 'big'); }
+          if (e.a === this.myId || e.b === this.myId) { const m2 = this.mine(); this.feed(m2 && m2.role === 'killer' ? 'You are the killer now.' : 'You are a survivor now.', 'big'); }
           break;
         }
         case 'fstep-none': if (e.id === this.myId) this.feed('Look at a survivor to step behind them.'); break;
-        case 'staticrev': if (e.id === this.myId) this.feed("You stared too long. He knows where you are.", 'big'); else if (e.by === this.myId) this.feed(name(e.id) + ' looked at you. Revealed.'); break;
+        case 'staticrev': if (e.id === this.myId) this.feed("Revealed: you looked at him too long.", 'big'); else if (e.by === this.myId) this.feed(name(e.id) + ' looked at you. Revealed.'); break;
         // ---- City Mode ----
         case 'hidein': case 'hideout': {
           cityHideFx(this, e.id, false); sound.play('thunk', e.x, e.z, { vol: 0.5 });
-          if (e.k === 'hidein' && e.by === this.myId) this.feed('You are hiding. The killer can still search it.');
+          if (e.k === 'hidein' && e.by === this.myId) this.feed('Hidden. The killer can search this spot.');
           break;
         }
         case 'search': {
           cityHideFx(this, e.id, true); sound.play('thud', e.x, e.z);
-          if (e.found === this.myId) { this.feed('The killer found you!', 'big'); this.shake = 0.6; }
-          else if (e.by === this.myId && e.found == null) this.feed('Nobody in there.');
+          if (e.found === this.myId) { this.feed('Found.', 'big'); this.shake = 0.6; }
+          else if (e.by === this.myId && e.found == null) this.feed('Empty.');
           else if (e.by === this.myId) this.feed('Found ' + name(e.found) + '!', 'big');
           break;
         }
@@ -2765,20 +2765,20 @@ this.earX = me.x; this.earZ = me.z;
         case 'crowcaw': { // 1.6.0: the Tamed Crow
           const owner = S && playerById(S, e.id), K = S && playerById(S, e.by);
           if (owner) sound.play('caw', owner.x, owner.z, { n: 2 + (Math.random() < 0.4 ? 1 : 0) });
-          if (e.id === this.myId && K) this.feed(`Your crow spotted ${K.name}! (${Math.round(dist(owner, K))}m)`, 'big');
+          if (e.id === this.myId && K) this.feed(`Crow: ${K.name} (${Math.round(dist(owner, K))}m)`, 'big');
           break;
         }
         case 'kidcry': {
           sound.play('scream', e.x, e.z, { pitch: 3.1, len: 0.6 });
           const me3 = this.mine();
-          if (e.id === this.myId) { this.feed("The Child of Slendrina saw you and shrieked! The killer knows where you are.", 'big'); this.shake = 0.2; }
+          if (e.id === this.myId) { this.feed("The Child saw you. You are revealed.", 'big'); this.shake = 0.2; }
           else if (me3 && me3.role === 'killer') this.feed('The Child found ' + name(e.id) + '.');
           break;
         }
         case 'spidermom': {
           sound.play('scream', e.x, e.z, { pitch: 2.2, len: 0.5 });
           const me2 = this.mine();
-          if (e.id === this.myId) { this.feed('Spider Mom saw you and webbed you! Granny knows where you are.', 'big'); this.shake = 0.25; }
+          if (e.id === this.myId) { this.feed('Webbed by Spider Mom. You are revealed.', 'big'); this.shake = 0.25; }
           else if (me2 && me2.role === 'killer' && me2.char === 'granny') this.feed('Spider Mom found ' + name(e.id) + ' at a generator.');
           { const t = S && playerById(S, e.id); if (t) this.smoke.spawn(t.x, 0.8, t.z, 18, 0xe8e8e0, 0.8, 1.2, 0.2, 0.6); }
           break;
@@ -2801,20 +2801,20 @@ this.earX = me.x; this.earZ = me.z;
           break;
         }
         case 'chainland': sound.play('thud', e.x, e.z); this.smoke.spawn(e.x, 0.3, e.z, 10, 0x2a2622, 1.4, 1.2, 0.3, 0.6); if (e.id === this.myId) this.shake = 0.8; break;
-        case 'pulse': if (e.moon) { if (me && me.role === 'survivor' && me.st === 'ok') { this.feed('The Blood Moon shows you to the killer!', 'big'); this.flash = 0.2; } else if (me && me.role === 'killer') this.feed('The Blood Moon reveals every survivor.', 'big'); break; }
-          if (me && me.role === 'survivor' && me.st === 'ok') { this.feed('The infected can sense you…', 'big'); this.flash = 0.2; } else if (me && me.role === 'killer') this.feed('You sense the living.'); break;
-        case 'exposed': if (me && me.role === 'survivor') this.feed(`${name(e.by)}'s Exposure: the killer is revealed!`, e.by === this.myId ? 'big' : ''); if (e.id === this.myId) this.feed('Exposed! The survivors can see you.', 'big'); break;
+        case 'pulse': if (e.moon) { if (me && me.role === 'survivor' && me.st === 'ok') { this.feed('The killer can see you.', 'big'); this.flash = 0.2; } else if (me && me.role === 'killer') this.feed('All survivors revealed.', 'big'); break; }
+          if (me && me.role === 'survivor' && me.st === 'ok') { this.feed('You are revealed.', 'big'); this.flash = 0.2; } else if (me && me.role === 'killer') this.feed('Survivors revealed.'); break;
+        case 'exposed': if (me && me.role === 'survivor') this.feed(`${name(e.by)}'s Exposure: the killer is revealed.`, e.by === this.myId ? 'big' : ''); if (e.id === this.myId) this.feed('Exposed: survivors can see you.', 'big'); break;
         case 'overclock': this.sparks.spawn(e.x, 1.5, e.z, 30, 0x8affff, 2, 0.8, -6); if (me && me.role === 'survivor') this.feed('Overclock: another generator jumped ahead.'); break;
-        case 'laststand': if (e.id === this.myId) { this.feed('You are the last survivor! Survive 45 seconds.', 'big'); this.flash = 0.4; } sound.play('powered'); break;
+        case 'laststand': if (e.id === this.myId) { this.feed('Last survivor. Hold out for 45 seconds.', 'big'); this.flash = 0.4; } sound.play('powered'); break;
         case 'drop': { const b = this.M.bars[e.id]; sound.play('drop', b.x, b.z); this.smoke.spawn(b.x, 0.3, b.z, 6, 0x5a5048, 1.2, 1.5, 0.3, 1.2); break; }
         case 'break': { const b = this.M.bars[e.id]; sound.play('break', b.x, b.z); this.blood.spawn(b.x, 0.6, b.z, 40, 0x6a4a30, 4, 1.2, -9, 1.5); break; }
-        case 'stun': { this.petReact(e.id, 'jump', 1); const p = S && playerById(S, e.id); if (p) { sound.play('stun', p.x, p.z); this.sparks.spawn(p.x, 2.2, p.z, 12, 0xffffff, 1.5, 0.6, 0); } if (e.id === this.myId) this.shake = 0.8; this.feed(name(e.id) + ' was stunned!'); break; }
+        case 'stun': { this.petReact(e.id, 'jump', 1); const p = S && playerById(S, e.id); if (p) { sound.play('stun', p.x, p.z); this.sparks.spawn(p.x, 2.2, p.z, 12, 0xffffff, 1.5, 0.6, 0); } if (e.id === this.myId) this.shake = 0.8; this.feed(name(e.id) + ' was stunned.'); break; }
         case 'kick': { const g = this.M.gens[e.id]; sound.play('kick', g.x, g.z); this.sparks.spawn(g.x, 1.0, g.z, 25, 0xffd080, 3, 0.6, -9); break; }
         case 'vault': if (e.id !== this.myId) sound.play('vault', e.x, e.z, { fast: e.fast }); break;
-        case 'dropped': if (e.id === this.myId) this.feed('Dropped! You are back on your feet: run.', 'big'); break;
+        case 'dropped': if (e.id === this.myId) this.feed('You were dropped.', 'big'); break;
         case 'struggle': {
           const c = this.M.cages[e.cage]; if (c) { sound.play('fade', c.x, c.z, { on: true }); this.sparks.spawn(c.x, 0.4, c.z, 40, 0xff3010, 2, 1.6, 1.2); }
-          if (e.id === this.myId) { this.feed('The Entity has come for you! Hit the skill checks to hold it off.', 'big'); this.flash = 0.4; }
+          if (e.id === this.myId) { this.feed('Hit the skill checks.', 'big'); this.flash = 0.4; }
           break;
         }
         case 'caged': { const c = this.M.cages[e.cage]; sound.play('caged', c.x, c.z); this.sparks.spawn(c.x, 0.3, c.z, 50, 0xff5020, 3, 1.5, 1); break; }
@@ -2822,19 +2822,19 @@ this.earX = me.x; this.earZ = me.z;
           if (e.how === 'executed' || e.how === 'bled out') this.decals.add(e.x, e.z, 2.2, 1);
           if (e.how === 'sacrificed' && e.cage >= 0) { const c = this.M.cages[e.cage]; this.decals.add(c.x, c.z, 1.9, 1); this.decals.add(c.x + 0.6, c.z - 0.4, 1.0, 0); this.smoke.spawn(c.x, 0.5, c.z, 40, 0x0a0a0a, 1.5, 3.5, 1.2, 0.6); this.sparks.spawn(c.x, 1.2, c.z, 80, 0xff3010, 3, 2, 2); }
           sound.play('sacrifice');
-          if (e.id === this.myId) this.feed('You did not survive the night.', 'big');
+          if (e.id === this.myId) this.feed('You died.', 'big');
           break;
         }
         case 'rescued': if (e.by !== -1) this.feed(name(e.id) + ' was freed by ' + name(e.by) + '.'); break;
-        case 'wiggle-free': this.feed(name(e.id) + ' struggled free!'); sound.play('stun', e.x, e.z); break;
+        case 'wiggle-free': this.feed(name(e.id) + ' got free.'); sound.play('stun', e.x, e.z); break;
         case 'pickup': { this.petReact(e.id, 'panic', 4); this.petReact(e.by, 'cheer', 1.5); const p = S && playerById(S, e.id); if (p) sound.play('pickup', p.x, p.z, { pitch: pitchOf(e.id) }); break; }
         case 'healed': this.petReact(e.id, 'cheer', 1.5); if (e.id === this.myId || e.by === this.myId) sound.play('heal'); break;
         case 'throw': sound.play('throw', e.x, e.z); break;
         case 'spearend': sound.play('thunk', e.x, e.z); this.blood.spawn(e.x, e.y, e.z, 10, 0x8a7a60, 2, 0.6); break;
         case 'fade': { const p = S && playerById(S, e.id); if (p) sound.play('fade', p.x, p.z, { on: e.on }); break; }
         case 'rampage': { const p = S && playerById(S, e.id); if (p) sound.play('roar', p.x, p.z); break; }
-        case 'exec': { const p = S && playerById(S, e.id); if (p) sound.play('caged', p.x, p.z); if (e.id === this.myId) this.feed('You are being executed…', 'big'); if ((e.id === this.myId || e.by === this.myId) && MORI[e.char]) try { dispatchEvent(new CustomEvent('gdbd-mori', { detail: { k: e.char, role: e.by === this.myId ? 'given' : 'faced', victim: p && p.char } })); } catch {} break; } // (1.7.0: the Executions collection)
-        case 'escfail': if (e.id === this.myId) this.feed(`You failed to unhook yourself (${e.left} attempts left) and lost some time.`); break;
+        case 'exec': { const p = S && playerById(S, e.id); if (p) sound.play('caged', p.x, p.z); if (e.id === this.myId) this.feed('Executed.', 'big'); if ((e.id === this.myId || e.by === this.myId) && MORI[e.char]) try { dispatchEvent(new CustomEvent('gdbd-mori', { detail: { k: e.char, role: e.by === this.myId ? 'given' : 'faced', victim: p && p.char } })); } catch {} break; } // (1.7.0: the Executions collection)
+        case 'escfail': if (e.id === this.myId) this.feed(`Unhook failed (${e.left} tries left).`); break;
         case 'whiff': this.petSay(e.id, 'cock', 25); break;
         case 'sc': if (e.r === 'miss') this.petSay(e.id, Math.random() < 0.6 ? 'shit' : 'cock', 15); if (e.r === 'miss' && e.id !== this.myId) { const p = S && playerById(S, e.id); if (p) sound.play('genfail', p.x, p.z); } break;
       }
@@ -3107,7 +3107,7 @@ this.earX = me.x; this.earZ = me.z;
     const left = Math.max(0, S.gensNeeded - S.gensDone);
     const obj = !S.gatesPowered
       ? `<div class="oi">${icon('gen')}</div><div><div class="on">${left}</div><div class="ol">${S.mode === 'pages' ? 'Page' : 'Generator'}${left === 1 ? '' : 's'} left</div></div>`
-      : `<div class="oi">${icon('gate')}</div><div><div class="ol" style="color:var(--gold)">Exit gates powered</div><div class="ol">The night falls in ${Math.ceil(S.collapse)}s</div><div class="collapse"><div style="width:${(S.collapse / RULES.collapse * 100).toFixed(1)}%"></div></div></div>`;
+      : `<div class="oi">${icon('gate')}</div><div><div class="ol" style="color:var(--gold)">Exit gates powered</div><div class="ol">${Math.ceil(S.collapse)}s left</div><div class="collapse"><div style="width:${(S.collapse / RULES.collapse * 100).toFixed(1)}%"></div></div></div>`;
     let clock = '';
     const mm = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
     if (S.mode === 'rush' && S.timer > 0) clock = `<div class="mode-clock${S.timer < 30 ? ' low' : ''}">Survivor Rush · ${mm(S.timer)}</div>`;
@@ -3172,31 +3172,31 @@ this.earX = me.x; this.earZ = me.z;
             if (sp) kp(KL(this.settings, 'space'), sp.k === 'drop' ? 'Drop barricade' : 'Vault');
           }
           if (me.healP > 0 && me.hp === 1 && !me.act) { label = 'Being healed'; prog = me.healP; }
-          if (me.mark > 0) status = `Marked <small>The Harrower can see you · ${Math.ceil(me.mark)}s</small>`;
+          if (me.mark > 0) status = `Marked <small>The killer can see you · ${Math.ceil(me.mark)}s</small>`;
           if (me.card > 0) status = `Intimidated <small>Slowed and revealed · ${Math.ceil(me.card)}s</small>`;
         } else if (me.st === 'ghost') {
           const holder = S.players.find(o => o.disguise);
-          status = `You are a ghost<small>Chucky took your body. You are frozen until he leaves it${holder && holder.possT > 0 ? ` · ${Math.ceil(holder.possT)}s at most` : ''}.</small>`;
+          status = `You are a ghost<small>Chucky has your body${holder && holder.possT > 0 ? ` · ${Math.ceil(holder.possT)}s at most` : ''}.</small>`;
         } else if (me.st === 'down') {
-          status = me.healP > 0 ? 'Being helped up' : 'You are dying<small>Crawl to safety — a teammate can help you up</small>';
+          status = me.healP > 0 ? 'Being helped up' : 'Down<small>A teammate can help you up</small>';
           if (me.healP > 0) { prog = me.healP; label = 'Recovering'; }
-          if (me.turn > 0) { status = `Turning…<small>You rise as a killer in ${Math.ceil(me.turn)}s</small>`; prog = 1 - me.turn / 3; label = 'Infection'; }
+          if (me.turn > 0) { status = `Turning<small>Killer in ${Math.ceil(me.turn)}s</small>`; prog = 1 - me.turn / 3; label = 'Infection'; }
         } else if (me.st === 'exec') {
           const K = playerById(S, me.execBy) || killerOf(S);
           status = (K ? esc(KILLERS[K.char].exec.name) : 'Execution');
         } else if (me.st === 'carried') {
-          status = MOBILE ? 'Struggle!<small>Push the joystick left and right, again and again, to break free</small>' : `Struggle!<small>Alternate ${kbd('left')} ${kbd('right')} to break free</small>`; prog = me.wig; label = 'Wiggle';
+          status = MOBILE ? 'Struggle<small>Joystick left and right</small>' : `Struggle<small>${kbd('left')} ${kbd('right')}</small>`; prog = me.wig; label = 'Wiggle';
         } else if (me.st === 'caged') {
-          status = `Hooked<small>${Math.ceil(me.cageT)}s left${me.stage === 1 && me.esc < hookTries(me) ? ` · ${kbd('space')} try to unhook yourself (${hookTries(me) - me.esc} left)` : me.stage >= 2 ? ' · hit the skill checks to fight off the Entity' : ''}</small>`;
+          status = `Hooked<small>${Math.ceil(me.cageT)}s left${me.stage === 1 && me.esc < hookTries(me) ? ` · ${kbd('space')} unhook yourself (${hookTries(me) - me.esc} left)` : me.stage >= 2 ? ' · skill checks' : ''}</small>`;
           prog = me.cageT / me.cageMax; label = me.stage >= 2 ? 'Struggle phase' : 'Hooked';
         } else if (me.st === 'dead' || me.st === 'out') {
           const tb = this.takeoverTarget();
-          status = (me.st === 'out' ? 'You escaped' : 'You were ' + esc(me.outcome || 'sacrificed')) + (this.spectate ? `<small>Spectating ${esc(this.spectate.name)} · ${MOBILE ? 'tap NEXT' : 'click'} to switch</small>` : '')
+          status = (me.st === 'out' ? 'Escaped' : 'Dead') + (this.spectate ? `<small>Spectating ${esc(this.spectate.name)} · ${MOBILE ? 'tap NEXT' : 'click'} to switch</small>` : '')
             + (tb ? `<small class="takeover">${kbd('takeover')} Take over ${esc(tb.name.replace(/ \(bot\)$/, ''))} and keep playing</small>` : '');
         }
       } else {
         if (me.act) { prog = me.prog; label = { pickup: 'Picking up', cage: 'Hooking', kick: 'Damaging generator', break: 'Breaking barricade', execute: KILLERS[me.char] ? KILLERS[me.char].exec.name : 'Execution' }[me.act.k] || ''; }
-        else if (me.sawT > 0 && !me.sawed) status = 'Sawing off the barrel…';
+        else if (me.sawT > 0 && !me.sawed) status = 'Sawing';
         else if (me.stun > 0) status = 'Stunned';
         else if (me.tele) { status = 'Shadow Step'; prog = me.tele.t / RULES.teleTime; label = 'Stepping'; }
         else {
@@ -3206,12 +3206,12 @@ this.earX = me.x; this.earZ = me.z;
           const ex = findExecute(this.M, S, me);
           if (ex) kp(KL(this.settings, 'execute'), ex.label);
           if (sp) kp(KL(this.settings, 'space'), 'Vault');
-          if (me.carry != null) { kp(KL(this.settings, 'drop'), 'Drop survivor'); const s2 = playerById(S, me.carry); if (s2) { status = `Carrying ${esc(s2.name)}<small>Find a hook before they struggle free</small>`; prog = s2.wig; label = 'Their struggle'; } }
-          if (me.atk === 2 && me.atkHit) status = '<small>Wiping your weapon…</small>';
+          if (me.carry != null) { kp(KL(this.settings, 'drop'), 'Drop survivor'); const s2 = playerById(S, me.carry); if (s2) { status = `Carrying ${esc(s2.name)}`; prog = s2.wig; label = 'Their struggle'; } }
+          if (me.atk === 2 && me.atkHit) status = '';
         }
       }
     }
-    if (S.dark > 0 && me.role === 'survivor' && !status && me.st === 'ok') status = S.players.some(q => q.role === 'killer' && q.char === 'nosferatu' && q.ab === 1) ? 'Nightfall<small>He is silent in the dark. If you are bleeding, he can smell you.</small>' : 'Lights Out<small>Don\'t run. He hunts by sound.</small>';
+    if (S.dark > 0 && me.role === 'survivor' && !status && me.st === 'ok') status = S.players.some(q => q.role === 'killer' && q.char === 'nosferatu' && q.ab === 1) ? 'Nightfall' : 'Lights Out<small>Don\'t run. He hunts by sound.</small>';
     this.setText('prompt', prompt.join(''));
     this.setText('status', status);
     this.setText('progress-label', esc(label));
@@ -3302,8 +3302,8 @@ this.earX = me.x; this.earZ = me.z;
         <div class="res-cats">${['a', 'b', 'c', 'd'].map((k, i) => `<span>${c[i]}<b>${Math.round(p.score[k])}</b></span>`).join('')}</div>
         <div class="res-tot">${tot.toLocaleString()}<small>embers${tot >= 4000 ? ' (max)' : ''}</small></div></div>`;
     }).join('');
-    let title = 'Match Over';
-    if (me) title = me.role === 'killer' ? me.outcome : me.outcome === 'escaped' ? 'You Escaped' : me.outcome === 'executed' ? 'You Were Executed' : 'You Were Sacrificed';
+    let title = 'Match over';
+    if (me) title = me.role === 'killer' ? me.outcome : me.outcome === 'escaped' ? 'Escaped' : me.outcome === 'executed' ? 'Executed' : 'Sacrificed';
     $('results-title').textContent = title;
     $('results-list').innerHTML = rows + this.killerReport(S);
     $('results').classList.remove('hidden');
@@ -3319,9 +3319,9 @@ this.earX = me.x; this.earZ = me.z;
     const rank = Ks.map(p => ({ p, s: st(p) })).sort((a, b) => b.s.kills - a.s.kills || b.s.dmg - a.s.dmg || b.s.hooks - a.s.hooks);
     const best = rank[0], tie = rank.length > 1 && rank[1].s.kills === best.s.kills && rank[1].s.dmg === best.s.dmg && rank[1].s.hooks === best.s.hooks;
     const name = p => esc(p.name) + (p.role === 'killer' && KILLERS[p.char] && p.name !== KILLERS[p.char].name ? ` <small>${esc(KILLERS[p.char].name)}</small>` : '');
-    const rowsK = rank.map(({ p, s }, i) => `<tr class="${i === 0 && !tie && (s.dmg || s.kills) ? 'top' : ''}${p.id === this.myId ? ' me' : ''}"><td>${i === 0 && !tie && (s.dmg || s.kills) ? '👑 ' : ''}${name(p)}</td><td>${s.dmg}</td><td>${s.hits}</td><td>${s.downs}</td><td>${s.hooks}</td><td>${s.kills}${s.execs ? ` <small>(${s.execs} exec)</small>` : ''}</td></tr>`).join('');
-    const verdict = !best.s.dmg && !best.s.kills ? 'No killer drew blood this match.'
-      : tie ? 'Dead even: no killer did more than the others.'
+    const rowsK = rank.map(({ p, s }, i) => `<tr class="${i === 0 && !tie && (s.dmg || s.kills) ? 'top' : ''}${p.id === this.myId ? ' me' : ''}"><td>${i === 0 && !tie && (s.dmg || s.kills) ? '' : ''}${name(p)}</td><td>${s.dmg}</td><td>${s.hits}</td><td>${s.downs}</td><td>${s.hooks}</td><td>${s.kills}${s.execs ? ` <small>(${s.execs} exec)</small>` : ''}</td></tr>`).join('');
+    const verdict = !best.s.dmg && !best.s.kills ? 'No damage dealt.'
+      : tie ? 'Tied.'
       : rank.length > 1 ? `${esc(best.p.name)} did the most damage${best.s.kills ? ` and took ${best.s.kills} ${best.s.kills === 1 ? 'life' : 'lives'}` : ''}.`
       : `${esc(best.p.name)} dealt ${best.s.dmg} damage${best.s.kills ? ` and took ${best.s.kills} ${best.s.kills === 1 ? 'life' : 'lives'}` : ''}.`;
     return `<div class="killer-report"><h3>Killer damage</h3><p>${verdict}</p><table><thead><tr><th>Killer</th><th title="Health states taken from survivors">Damage</th><th>Hits</th><th>Downs</th><th>Hooks</th><th>Kills</th></tr></thead><tbody>${rowsK}</tbody></table></div>`;
